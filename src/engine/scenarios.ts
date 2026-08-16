@@ -391,6 +391,192 @@ function buildScenario2(): Opportunity {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Scenario 3 — Discovery Visit: Find the Whitespace (opportunity origination)
+// The customer is NOT asking for anything. You must inspect the lab, identify
+// automatable gaps, and judge which is a *commercially* credible entry point.
+// ---------------------------------------------------------------------------
+
+const S3_STAKEHOLDERS: Stakeholder[] = [
+  {
+    id: "s3-mara",
+    name: "Dr Mara Nguyen",
+    role: "Genomics Laboratory Manager",
+    disposition: "neutral",
+    known: true,
+    persona:
+      "Gracious host showing the AM around after meeting them at a symposium. Proud of the lab and the science, " +
+      "happy to talk about what the team does — but frames workflow pain as 'just how it is', not a problem she's " +
+      "shopping to solve. Explicitly NOT in buying mode and will say so. Warms to genuine curiosity about the " +
+      "workflow rather than a pitch. Can describe the bottlenecks when asked, but does not hold budget and won't " +
+      "volunteer that anything is fundable.",
+  },
+  {
+    id: "s3-tom",
+    name: "Tom Fischer",
+    role: "Senior Scientist",
+    disposition: "skeptic",
+    known: true,
+    persona:
+      "On the walkthrough. Owns the nightly manual normalisation/QC step and is quietly proud and protective of it — " +
+      "distrusts automation of HIS process and will bristle if the AM targets it. BUT he is genuinely sick of failed " +
+      "manual library preps, and would become a real champion for prep automation if engaged on that pain rather than " +
+      "on replacing his nightly ritual. Blunt, practical, allergic to being sold to.",
+  },
+  {
+    id: "s3-priya",
+    name: "Dr Priya Anand",
+    role: "Laboratory Director",
+    disposition: "unknown",
+    known: false,
+    persona:
+      "The real economic buyer — not on the walkthrough. Entirely focused on delivering a newly-won population-cohort " +
+      "sequencing contract on time; will fund only what protects that. Must be discovered and engaged; proposing spend " +
+      "without her is a dead end.",
+  },
+];
+
+const S3_FACTS: Fact[] = [
+  {
+    id: "s3-f-prep",
+    area: "workflow",
+    importance: 3,
+    unlockHint: "Asks to be walked through the actual bench workflow, or about the manual/repetitive/error-prone steps — especially library or sample prep.",
+    content:
+      "Watching the bench: NGS library prep is entirely manual — multi-step pipetting, hours of hands-on time per batch, " +
+      "and they re-run when a prep slips. It's clearly the rate-limiting, error-prone step.",
+    effects: { technical_confidence: 8, customer_need_strength: 8 },
+    learningTrigger: "whitespace_analysis",
+    revealed: false,
+  },
+  {
+    id: "s3-f-driver",
+    area: "commercial",
+    importance: 3,
+    unlockHint: "Asks what's changing for the lab, what's driving volume, or what happens if the bottleneck isn't fixed (cost of doing nothing).",
+    content:
+      "They've just won a large population-cohort sequencing contract. Library-prep throughput is exactly what threatens " +
+      "on-time delivery — and missing milestones carries financial penalties. That business consequence is what makes " +
+      "prep automation matter.",
+    effects: { urgency: 18, customer_need_strength: 12, budget_confidence: 6 },
+    learningTrigger: "whitespace_analysis",
+    revealed: false,
+  },
+  {
+    id: "s3-f-budget",
+    area: "commercial",
+    importance: 3,
+    unlockHint: "Asks how something like this would be funded, whether there's budget, or how capital gets approved here.",
+    content:
+      "There's no loose 'automation budget'. Capital is being freed specifically to protect the cohort contract and a " +
+      "clinical-accreditation push — anything you propose has to attach to that driver, or it simply won't be funded.",
+    effects: { budget_confidence: 18, decision_process_clarity: 10 },
+    revealed: false,
+  },
+  {
+    id: "s3-f-buyer",
+    area: "stakeholders",
+    importance: 3,
+    unlockHint: "Asks who actually owns the budget, who decides, or who's accountable for the cohort contract.",
+    content:
+      "Spend decisions sit with Dr Priya Anand, the Laboratory Director — and her whole focus right now is delivering " +
+      "that cohort contract on time. Mara can advocate but not approve, and Priya isn't on today's walkthrough.",
+    effects: { decision_process_clarity: 20, sponsor_strength: -3 },
+    revealed: false,
+  },
+  {
+    id: "s3-f-champion",
+    area: "stakeholders",
+    importance: 2,
+    unlockHint: "Asks who feels the prep pain most, who would back a change, or engages the scientists on their frustrations.",
+    content:
+      "The senior scientists are sick of re-running failed preps. Handled right, one of them would happily make the " +
+      "internal case for prep automation — they just haven't had anyone frame it commercially.",
+    effects: { sponsor_strength: 12 },
+    revealed: false,
+  },
+  {
+    id: "s3-f-nightqc",
+    area: "automation",
+    importance: 2,
+    unlockHint: "Asks about the nightly/after-hours manual steps, or notices the hand-done normalisation/QC step.",
+    content:
+      "Tom stays back most nights hand-normalising concentrations. It COULD be automated — but it's low-throughput, he's " +
+      "proud of it and distrusts automation, and there's no budget lever behind it. Pushing to automate it would cost " +
+      "you Tom without moving anything that matters.",
+    effects: { technical_confidence: 2 },
+    revealed: false,
+  },
+  {
+    id: "s3-f-accession",
+    area: "operational",
+    importance: 1,
+    unlockHint: "Asks about sample intake, accessioning, or logging at reception.",
+    content:
+      "Reception logs samples by hand. You could automate it — but it's minutes a day and nobody's bothered by it. " +
+      "Automating it would solve nothing the lab actually cares about.",
+    effects: {},
+    revealed: false,
+  },
+  {
+    id: "s3-f-lims",
+    area: "digital",
+    importance: 1,
+    unlockHint: "Asks about LIMS, sample tracking, data systems or IT constraints.",
+    content:
+      "Their LIMS is current and well-run; sample tracking and data flow wouldn't be the obstacle here.",
+    effects: { technical_confidence: 5 },
+    revealed: false,
+  },
+  {
+    id: "s3-f-reference",
+    area: "competition",
+    importance: 1,
+    unlockHint: "Asks whether they've looked at automation before, know others doing it, or about references.",
+    content:
+      "A sister genomics facility interstate automated library prep last year and it went well — Mara's aware of it, " +
+      "which quietly lowers the 'is this even feasible' barrier.",
+    effects: { customer_trust: 4, competitive_pressure: -3 },
+    revealed: false,
+  },
+  {
+    id: "s3-f-expand",
+    area: "operational",
+    importance: 2,
+    unlockHint: "Asks what else is coming, about other sites, future workflows, or where this could grow.",
+    content:
+      "If prep automation works here, there's a second site standing up next year and a methylation workflow they'd want " +
+      "to automate next — a genuine land-and-expand path.",
+    effects: { customer_need_strength: 4 },
+    revealed: false,
+  },
+];
+
+function buildScenario3(): Opportunity {
+  return {
+    id: "OPP-S3",
+    accountName: "Helix Genomics",
+    accountType: "Genomics laboratory",
+    location: "Melbourne, VIC",
+    title: "Whitespace: identify an automation entry point",
+    stage: "initial_engagement",
+    estimatedValue: 300000,
+    scores: { ...baseScores(), customer_need_strength: 35, urgency: 20, sponsor_strength: 35, customer_trust: 55 },
+    resources: emptyResources(),
+    daysSinceCustomerContact: 0,
+    daysInStage: 0,
+    stakeholders: S3_STAKEHOLDERS.map((s) => ({ ...s })),
+    facts: S3_FACTS.map((f) => ({ ...f })),
+    openingSituation:
+      "An exploratory site visit, set up after you met Dr Mara Nguyen at a genomics symposium. There is no live " +
+      "enquiry — she simply offered to show you around. On the walk are Dr Mara Nguyen (Genomics Lab Manager) and " +
+      "Tom Fischer (Senior Scientist).\n\nMara, cheerfully, as you pass the benches: \"Honestly, we're not shopping " +
+      "for anything — but you said you work in lab automation, so I thought you'd find our setup interesting. Have a " +
+      "look around. What do you make of it?\"",
+    flags: [],
+  };
+}
+
 export const SCENARIOS: Scenario[] = [
   {
     id: "vague-automation",
@@ -405,6 +591,13 @@ export const SCENARIOS: Scenario[] = [
     family: "2 — Customer Requests a Specific Instrument",
     teaches: ["Customer listening", "Solution vs product-taking", "Challenging assumptions respectfully"],
     build: buildScenario2,
+  },
+  {
+    id: "whitespace-discovery",
+    name: "\"We're not shopping — but have a look around\"",
+    family: "Opportunity Origination — Whitespace / Gap Analysis",
+    teaches: ["Opportunity origination", "Whitespace / gap analysis", "Automatable vs commercially worthwhile"],
+    build: buildScenario3,
   },
 ];
 

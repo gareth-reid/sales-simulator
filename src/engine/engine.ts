@@ -8,7 +8,7 @@ import type {
   TurnResult,
 } from "./types";
 import { makeRng } from "./rng";
-import { makeLearningEvent } from "./training";
+import { makeLearningEvent, TRIGGERS } from "./training";
 import type { LearningEvent } from "./types";
 
 const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
@@ -106,10 +106,15 @@ export function applyTurn(state: GameState, turn: TurnResult): GameState {
       if (fact.area === "stakeholders") {
         for (const sh of opp.stakeholders) if (!sh.known) sh.known = true;
       }
-      // Uncovering a deal-critical fact is a strong discovery/qualification signal.
-      if (fact.importance === 3) {
+      // Uncovering a deal-critical fact is a strong learning signal. A fact may
+      // carry its own trigger (e.g. whitespace analysis); otherwise fall back to
+      // a generic deal-critical-discovery signal for importance-3 facts.
+      const eid = `LE-${state.seed}-${state.day}-${state.log.length}-${fact.id}`;
+      if (fact.learningTrigger && TRIGGERS[fact.learningTrigger]) {
+        record(state, fact.learningTrigger, { id: eid });
+      } else if (fact.importance === 3) {
         record(state, "deal_critical_discovery", {
-          id: `LE-${state.seed}-${state.day}-${state.log.length}-${fact.id}`,
+          id: eid,
           keywords: ["discovery", "qualification", fact.area],
         });
       }

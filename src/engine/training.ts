@@ -148,6 +148,17 @@ export const TRIGGERS: Record<string, TriggerDef> = {
     outcome: "Qualification strengthened on a fact that changes the deal.",
     situation: (a) => `${a}: earned a deal-critical piece of information through good questioning.`,
   },
+  whitespace_analysis: {
+    category: "Account Management",
+    concept: "whitespace_analysis",
+    assessment: "strong",
+    keywords: ["whitespace", "gap analysis", "opportunity origination", "automatable", "workflow", "land and expand"],
+    interviewTopics: ["how you identify an opportunity", "how you find new business", "account expansion"],
+    principle: "An automatable gap only becomes an opportunity when it connects to a business consequence someone will fund.",
+    userAction: "Spotted automatable whitespace and tied it to a real commercial driver.",
+    outcome: "A credible entry point identified rather than an interesting-but-unfunded technical project.",
+    situation: (a) => `${a}: found automatable whitespace and connected it to a fundable business driver.`,
+  },
 };
 
 export function makeLearningEvent(
@@ -189,6 +200,7 @@ export const CONCEPT_LABELS: Record<string, string> = {
   opportunity_cost: "Opportunity cost / knowing when to walk",
   workflow_grounding: "Grounding solutions in the real workflow",
   qualification: "Qualification & discovery",
+  whitespace_analysis: "Whitespace / opportunity origination",
 };
 
 // ---- Auto-learned rules (addendum §1.3): emerge from repeated weak patterns ----
@@ -260,6 +272,7 @@ export const WHAT_WOULD_I_DO: { situation: string; instinct: string }[] = [
   { situation: "Deal goes quiet", instinct: "Establish the reason, an agreed next step, and whether it belongs in active pipeline." },
   { situation: "Implementation issue", instinct: "Keep customer ownership while mobilising the right internal expertise." },
   { situation: "Project completes", instinct: "Confirm success, service needs and expansion opportunities." },
+  { situation: "You spot automatable work but no one asked", instinct: "Qualify the gap commercially — automatable is not the same as worth automating; tie it to a driver someone will fund." },
 ];
 
 // ---- Longitudinal aggregation for the Training Report (addendum §2, §5) ----

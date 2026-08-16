@@ -102,6 +102,10 @@ export interface Fact {
   content: string;
   // Score movement applied by the engine when this fact becomes known.
   effects?: ScoreEffects;
+  // Optional learning-capture trigger fired when this fact is revealed (a key in
+  // training.ts TRIGGERS). Defaults to a generic deal-critical-discovery signal
+  // for importance-3 facts.
+  learningTrigger?: string;
   revealed: boolean;
 }
 
