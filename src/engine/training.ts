@@ -262,6 +262,90 @@ export const WHAT_WOULD_I_DO: { situation: string; instinct: string }[] = [
   { situation: "Project completes", instinct: "Confirm success, service needs and expansion opportunities." },
 ];
 
+// ---- Longitudinal aggregation for the Training Report (addendum §2, §5) ----
+// Trends are computed from the actual record order, not LLM memory.
+export interface ConceptStat {
+  concept: string;
+  label: string;
+  strong: number;
+  weak: number;
+  trend: "improving" | "slipping" | "steady" | "n/a";
+}
+
+export function conceptStats(events: LearningEvent[]): ConceptStat[] {
+  const byConcept: Record<string, LearningEvent[]> = {};
+  for (const e of events) (byConcept[e.concept] ??= []).push(e);
+
+  const out: ConceptStat[] = [];
+  for (const [concept, list] of Object.entries(byConcept)) {
+    const strong = list.filter((e) => e.assessment === "strong").length;
+    const weak = list.filter((e) => e.assessment === "weak").length;
+    let trend: ConceptStat["trend"] = "n/a";
+    if (list.length >= 4) {
+      const mid = Math.floor(list.length / 2);
+      const early = list.slice(0, mid);
+      const late = list.slice(mid);
+      const earlyWeak = early.filter((e) => e.assessment === "weak").length / early.length;
+      const lateWeak = late.filter((e) => e.assessment === "weak").length / late.length;
+      if (lateWeak < earlyWeak - 0.15) trend = "improving";
+      else if (lateWeak > earlyWeak + 0.15) trend = "slipping";
+      else trend = "steady";
+    }
+    out.push({ concept, label: CONCEPT_LABELS[concept] ?? concept, strong, weak, trend });
+  }
+  return out.sort((a, b) => b.strong + b.weak - (a.strong + a.weak));
+}
+
+// A compact, deterministic context block the report LLM narrates from.
+export function buildReportContext(events: LearningEvent[]): string {
+  const knowledge = deriveKnowledge(events);
+  const rules = deriveRules(events);
+  const stats = conceptStats(events);
+  const accounts = Array.from(new Set(events.map((e) => e.account)));
+  const scenarioCount = new Set(events.map((e) => e.scenarioId)).size;
+
+  const statLines = stats
+    .map((s) => `  ${s.label}: ${s.strong} strong / ${s.weak} weak — trend ${s.trend}`)
+    .join("\n");
+
+  const mistakes = events
+    .filter((e) => e.assessment === "weak")
+    .slice(-12)
+    .map((e) => `  - [${e.category}] ${e.situation} (principle: ${e.principles[0]})`)
+    .join("\n");
+
+  const experiences = events
+    .filter((e) => e.assessment === "strong")
+    .slice(-12)
+    .map((e) => `  - [${e.category}] ${e.situation} (principle: ${e.principles[0]})`)
+    .join("\n");
+
+  const timeline = events
+    .slice(-24)
+    .map((e) => `  day${e.day} ${e.account} · ${e.category} · ${e.assessment}: ${e.situation}`)
+    .join("\n");
+
+  return `Total learning records: ${events.length} across ${scenarioCount} scenario run(s). Accounts worked: ${accounts.join(", ") || "—"}.
+
+KNOW: ${knowledge.know.join(", ") || "—"}
+RECOGNISE: ${knowledge.recognise.join(", ") || "—"}
+NEED TO PRACTISE: ${knowledge.practise.join(", ") || "—"}
+
+Concept performance & trend (from record order):
+${statLines || "  (none yet)"}
+
+Auto-learned rules (recurring weak patterns): ${rules.map((r) => `${r.text} [seen ${r.occurrences}x]`).join(" | ") || "none yet"}
+
+Recent WEAK moments (mistake material):
+${mistakes || "  (none)"}
+
+Recent STRONG moments (experience material):
+${experiences || "  (none)"}
+
+Chronological record (most recent 24):
+${timeline || "  (none)"}`;
+}
+
 // ---- Plain-language keyword search over the learning history (addendum §1.5) ----
 export function searchEvents(events: LearningEvent[], query: string): LearningEvent[] {
   const q = query.trim().toLowerCase();

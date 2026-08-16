@@ -256,7 +256,12 @@ export default function Home() {
           </div>
           <button className="btn" onClick={() => setMode("play")}>← Back</button>
         </div>
-        <TrainingView events={trainingEvents} ruleOverrides={ruleOverrides} onRuleOverride={onRuleOverride} />
+        <TrainingView
+          events={trainingEvents}
+          ruleOverrides={ruleOverrides}
+          onRuleOverride={onRuleOverride}
+          onStartScenario={(id) => { start(id); setMode("play"); }}
+        />
       </div>
     );
   }

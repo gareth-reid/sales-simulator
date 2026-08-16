@@ -9,8 +9,10 @@ import {
   deriveRules,
   searchEvents,
 } from "@/engine/training";
+import { SCENARIOS } from "@/engine/scenarios";
 import type { LearningEvent } from "@/engine/types";
 import type { CheatSheet } from "./api/training/route";
+import type { TrainingReport } from "./api/report/route";
 
 export interface RuleOverride {
   text?: string;
@@ -23,10 +25,12 @@ export default function TrainingView({
   events,
   ruleOverrides,
   onRuleOverride,
+  onStartScenario,
 }: {
   events: LearningEvent[];
   ruleOverrides: Record<string, RuleOverride>;
   onRuleOverride: (id: string, patch: RuleOverride) => void;
+  onStartScenario?: (id: string) => void;
 }) {
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
@@ -34,6 +38,9 @@ export default function TrainingView({
   const [sheet, setSheet] = useState<CheatSheet | null>(null);
   const [sheetLoading, setSheetLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [report, setReport] = useState<TrainingReport | null>(null);
+  const [reportLoading, setReportLoading] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
 
   const knowledge = useMemo(() => deriveKnowledge(events), [events]);
   const rules = useMemo(() => {
@@ -58,6 +65,26 @@ export default function TrainingView({
   const strong = events.filter((e) => e.assessment === "strong").length;
   const weak = events.filter((e) => e.assessment === "weak").length;
   const scenarios = new Set(events.map((e) => e.scenarioId)).size;
+
+  async function generateReport() {
+    if (reportLoading) return;
+    setReportLoading(true);
+    setReportError(null);
+    try {
+      const res = await fetch("/api/report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ events }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Request failed.");
+      setReport(data.report as TrainingReport);
+    } catch (err) {
+      setReportError(err instanceof Error ? err.message : "Something went wrong.");
+    } finally {
+      setReportLoading(false);
+    }
+  }
 
   async function generateSheet() {
     if (sheetLoading) return;
@@ -213,6 +240,17 @@ export default function TrainingView({
         ))}
       </div>
 
+      {/* Training report */}
+      <div className="panel">
+        <h4>Training report</h4>
+        <p className="sub" style={{ marginTop: 0 }}>A deeper longitudinal read — what commercial judgement you&rsquo;ve shown, the patterns emerging over time, and what to practise next.</p>
+        <button className="btn primary" onClick={generateReport} disabled={reportLoading}>
+          {reportLoading ? "Analysing your history…" : report ? "Regenerate report" : "Generate training report"}
+        </button>
+        {reportError && <div className="error">{reportError}</div>}
+        {report && <ReportView report={report} onStartScenario={onStartScenario} />}
+      </div>
+
       {/* Cheat sheet */}
       <div className="panel">
         <h4>Interview cheat sheet</h4>
@@ -232,6 +270,161 @@ function Section({ title, items }: { title: string; items: string[] }) {
     <div className="cs-section">
       <h5>{title}</h5>
       <ul>{items.map((x, i) => <li key={i}>{x}</li>)}</ul>
+    </div>
+  );
+}
+
+function Chips({ items }: { items: string[] }) {
+  if (!items?.length) return <div className="known-empty">—</div>;
+  return <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>{items.map((x, i) => <li key={i} style={{ fontSize: 13, marginBottom: 3 }}>{x}</li>)}</ul>;
+}
+
+function ReportView({ report, onStartScenario }: { report: TrainingReport; onStartScenario?: (id: string) => void }) {
+  const trendMark = (t: string) => {
+    const l = t.toLowerCase();
+    if (l.includes("improv")) return "↗";
+    if (l.includes("slip") || l.includes("declin")) return "↘";
+    return "→";
+  };
+  return (
+    <div className="report">
+      <div className="rp-readiness">
+        <div className="rp-verdict">{report.readiness}</div>
+      </div>
+
+      <div className="rp-grid3">
+        <div className="cs-section"><h5>Strongest areas</h5><Chips items={report.strongest} /></div>
+        <div className="cs-section"><h5>Developing areas</h5><Chips items={report.developing} /></div>
+        <div className="cs-section"><h5>Interview priorities</h5><Chips items={report.interviewPriorities} /></div>
+      </div>
+
+      {report.behaviourPatterns?.length > 0 && (
+        <div className="cs-section">
+          <h5>Behaviour patterns over time</h5>
+          {report.behaviourPatterns.map((p, i) => (
+            <div key={i} className="rp-pattern">
+              <span className={`abadge ${p.kind === "risk" ? "weak" : p.kind === "positive" ? "strong" : "neutral"}`}>
+                {p.kind === "improving" ? "improving" : p.kind}
+              </span>{" "}
+              {p.text}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {report.skillMatrix?.length > 0 && (
+        <div className="cs-section">
+          <h5>Skill matrix</h5>
+          <div className="dims">
+            {report.skillMatrix.map((s, i) => (
+              <div className="dim" key={i}>
+                <div className="dim-head">
+                  <span>{s.skill}</span>
+                  <span className="score">{trendMark(s.trend)} {s.level}</span>
+                </div>
+                <div className="dim-note"><strong>Evidence:</strong> {s.evidence}</div>
+                <div className="dim-note"><strong>Common mistake:</strong> {s.commonMistake}</div>
+                <div className="dim-note"><strong>Next:</strong> {s.nextScenario}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {report.decisionHistory?.length > 0 && (
+        <div className="cs-section" style={{ gridColumn: "1 / -1" }}>
+          <h5>Decision history</h5>
+          <div style={{ overflowX: "auto" }}>
+            <table className="rp-table">
+              <thead><tr><th>Scenario</th><th>Decision</th><th>Outcome</th><th>Lesson</th></tr></thead>
+              <tbody>
+                {report.decisionHistory.map((d, i) => (
+                  <tr key={i}><td>{d.scenario}</td><td>{d.decision}</td><td>{d.outcome}</td><td>{d.lesson}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {report.mistakeLibrary?.length > 0 && (
+        <div className="cs-section">
+          <h5>Mistake library</h5>
+          {report.mistakeLibrary.map((m, i) => (
+            <div key={i} className="rp-card">
+              <strong>{m.title}</strong>
+              <div className="sub">{m.whatHappened}</div>
+              <div className="sub"><em>Consequence:</em> {m.consequence}</div>
+              <div className="sub"><em>Lesson:</em> {m.lesson}</div>
+              <div className="sub"><em>Maps to:</em> {m.interviewRelevance.join(", ")}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {report.experienceLibrary?.length > 0 && (
+        <div className="cs-section">
+          <h5>Experience library <span className="sub">(preparation, not real history)</span></h5>
+          {report.experienceLibrary.map((x, i) => (
+            <div key={i} className="rp-card">
+              <strong>{x.situation}</strong>
+              <div className="sub"><em>Approach:</em> {x.decision}</div>
+              <div className="sub"><em>Outcome:</em> {x.outcome}</div>
+              <div className="sub"><em>Principle:</em> {x.principle}</div>
+              <div className="sub"><em>Useful for:</em> {x.usefulFor.join(", ")}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="rp-grid3">
+        <div className="cs-section"><h5 style={{ color: "var(--good)" }}>Comfortable with</h5><Chips items={report.interviewReadiness.comfortable} /></div>
+        <div className="cs-section"><h5 style={{ color: "var(--warn)" }}>Likely to expose me</h5><Chips items={report.interviewReadiness.likelyToExpose} /></div>
+        <div className="cs-section"><h5 style={{ color: "var(--accent)" }}>Worth practising again</h5><Chips items={report.interviewReadiness.practiseAgain} /></div>
+      </div>
+
+      {report.rapidAnswers?.length > 0 && (
+        <div className="cs-section">
+          <h5>Rapid interview answers (memory triggers)</h5>
+          {report.rapidAnswers.map((r, i) => (
+            <div key={i} className="rp-card"><strong>{r.situation}</strong><div className="sub">Think: {r.think}</div></div>
+          ))}
+        </div>
+      )}
+
+      {report.vocabulary?.length > 0 && (
+        <div className="cs-section">
+          <h5>Commercial vocabulary</h5>
+          {report.vocabulary.map((v, i) => (
+            <div key={i} className="rp-card">
+              <strong>{v.term}</strong> — {v.meaning}
+              <div className="sub"><em>Why it matters:</em> {v.whyItMatters}</div>
+              {v.exampleFromSim && <div className="sub"><em>From my sim:</em> {v.exampleFromSim}</div>}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {report.recommendations?.length > 0 && (
+        <div className="cs-section" style={{ gridColumn: "1 / -1" }}>
+          <h5>Recommended next</h5>
+          <ol style={{ margin: "0 0 8px", paddingLeft: 18 }}>
+            {report.recommendations.map((r, i) => (
+              <li key={i} style={{ marginBottom: 5, fontSize: 13 }}><strong>{r.title}</strong> — <span className="sub">{r.why}</span></li>
+            ))}
+          </ol>
+          {onStartScenario && (
+            <div>
+              <div className="sub" style={{ marginBottom: 6 }}>Practise now:</div>
+              <div className="actions-row" style={{ marginTop: 0 }}>
+                {SCENARIOS.map((s) => (
+                  <button key={s.id} className="btn" onClick={() => onStartScenario(s.id)}>{s.name}</button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

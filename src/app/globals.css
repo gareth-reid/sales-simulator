@@ -340,3 +340,15 @@ a {
 .cs-section h5 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--accent); }
 .cs-section ul { margin: 0; padding-left: 18px; }
 .cs-section li { font-size: 13px; margin-bottom: 5px; }
+
+/* ---- Training report ---- */
+.report { margin-top: 16px; display: flex; flex-direction: column; gap: 14px; }
+.rp-readiness { text-align: center; padding: 4px 0; }
+.rp-verdict { font-size: 18px; font-weight: 700; color: var(--accent); }
+.rp-grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.rp-pattern { font-size: 13px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.rp-card { border-bottom: 1px solid var(--border); padding: 9px 0; font-size: 14px; }
+.rp-card .sub { margin-top: 2px; }
+.rp-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 560px; }
+.rp-table th, .rp-table td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.rp-table th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
