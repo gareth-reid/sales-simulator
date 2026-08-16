@@ -5,7 +5,13 @@ import {
   discoveryCoverage,
   quoteReadiness,
 } from "@/engine/engine";
-import { DISCOVERY_AREA_LABELS, STAGE_LABELS, type GameState } from "@/engine/types";
+import { CATEGORIES, CONCEPT_LABELS } from "@/engine/training";
+import {
+  DISCOVERY_AREA_LABELS,
+  STAGE_LABELS,
+  type GameState,
+  type LearningEvent,
+} from "@/engine/types";
 
 export interface CoachReview {
   whatWorked: string;
@@ -15,6 +21,9 @@ export interface CoachReview {
   principle: string;
   dimensions: { name: string; score: number; note: string }[];
 }
+
+// Learning records the coach contributes (client stamps id/account/day/source).
+type CoachLearning = Omit<LearningEvent, "id" | "scenarioId" | "account" | "day" | "source">;
 
 const COACH_SCHEMA = {
   type: "object",
@@ -38,8 +47,37 @@ const COACH_SCHEMA = {
         required: ["name", "score", "note"],
       },
     },
+    learningEvents: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          category: { type: "string", enum: [...CATEGORIES] },
+          concept: { type: "string", enum: Object.keys(CONCEPT_LABELS) },
+          situation: { type: "string" },
+          userAction: { type: "string" },
+          outcome: { type: "string" },
+          assessment: { type: "string", enum: ["strong", "weak", "neutral"] },
+          principles: { type: "array", items: { type: "string" } },
+          keywords: { type: "array", items: { type: "string" } },
+          interviewTopics: { type: "array", items: { type: "string" } },
+        },
+        required: [
+          "category",
+          "concept",
+          "situation",
+          "userAction",
+          "outcome",
+          "assessment",
+          "principles",
+          "keywords",
+          "interviewTopics",
+        ],
+      },
+    },
   },
-  required: ["whatWorked", "whatMissed", "riskCreated", "alternative", "principle", "dimensions"],
+  required: ["whatWorked", "whatMissed", "riskCreated", "alternative", "principle", "dimensions", "learningEvents"],
 };
 
 function buildSystem(state: GameState): string {
@@ -87,7 +125,9 @@ Write the review. Be concrete about THIS opportunity, not generic sales theory. 
 - riskCreated: the concrete downside the AM has introduced or left open.
 - alternative: one or two reasonable alternative approaches from here.
 - principle: one short underlying commercial principle (plain English, no acronym drills).
-Then score these dimensions 1–10 with a one-line note each (only those relevant to what's happened): Discovery, Qualification, Customer Orientation, Commercial Judgement, Technical Resource Management, Stakeholder Management, Pipeline Discipline, Follow-Up. Narrative matters more than the numbers. Return ONLY the structured object.`;
+Then score these dimensions 1–10 with a one-line note each (only those relevant to what's happened): Discovery, Qualification, Customer Orientation, Commercial Judgement, Technical Resource Management, Stakeholder Management, Pipeline Discipline, Follow-Up. Narrative matters more than the numbers.
+
+Finally, distil this review into 1–3 structured learningEvents for the user's training log. Each must use a category from the allowed list and a concept from the allowed keys, an honest assessment (strong/weak/neutral), the specific situation and what the user did, the principle(s), searchable keywords, and the interview topics it maps to. Only record genuine, evidence-based lessons from what actually happened. Return ONLY the structured object.`;
 }
 
 export async function POST(req: NextRequest) {
@@ -97,15 +137,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Missing state." }, { status: 400 });
     }
 
-    const review = await structuredCall<CoachReview>({
+    const result = await structuredCall<CoachReview & { learningEvents: CoachLearning[] }>({
       system: buildSystem(state),
       user: "Review the Account Manager's handling of this opportunity so far.",
       schema: COACH_SCHEMA,
       effort: "medium",
-      maxTokens: 2500,
+      maxTokens: 3000,
     });
 
-    return NextResponse.json({ review });
+    const { learningEvents, ...review } = result;
+    return NextResponse.json({ review, learningEvents });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error.";
     return NextResponse.json({ error: message }, { status: 500 });

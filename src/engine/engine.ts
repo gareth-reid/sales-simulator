@@ -8,8 +8,16 @@ import type {
   TurnResult,
 } from "./types";
 import { makeRng } from "./rng";
+import { makeLearningEvent } from "./training";
+import type { LearningEvent } from "./types";
 
 const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
+
+// Capture a structured learning record for the Training area.
+function record(state: GameState, triggerKey: string, overrides?: Partial<LearningEvent>) {
+  const ev = makeLearningEvent(state, triggerKey, overrides);
+  if (ev) state.learningEvents.push(ev);
+}
 
 function applyEffects(scores: OpportunityScores, effects?: ScoreEffects) {
   if (!effects) return;
@@ -98,6 +106,13 @@ export function applyTurn(state: GameState, turn: TurnResult): GameState {
       if (fact.area === "stakeholders") {
         for (const sh of opp.stakeholders) if (!sh.known) sh.known = true;
       }
+      // Uncovering a deal-critical fact is a strong discovery/qualification signal.
+      if (fact.importance === 3) {
+        record(state, "deal_critical_discovery", {
+          id: `LE-${state.seed}-${state.day}-${state.log.length}-${fact.id}`,
+          keywords: ["discovery", "qualification", fact.area],
+        });
+      }
     }
   }
 
@@ -141,6 +156,7 @@ function executeAction(state: GameState, action: EngineAction, rng: () => number
         } else {
           applyEffects(s, { technical_confidence: 3 });
           if (!opp.flags.includes("applications_early")) opp.flags.push("applications_early");
+          record(state, "applications_early");
           log(state, {
             kind: "internal",
             speaker: "Applications",
@@ -164,6 +180,7 @@ function executeAction(state: GameState, action: EngineAction, rng: () => number
       opp.resources.travelCost += 400 + Math.round(rng() * 400);
       applyEffects(s, { customer_trust: 6, technical_confidence: 5, customer_need_strength: 3 });
       opp.daysSinceCustomerContact = 0;
+      record(state, "site_visit");
       break;
     }
 
@@ -173,6 +190,7 @@ function executeAction(state: GameState, action: EngineAction, rng: () => number
       // but is still weak if budget is completely unknown.
       if (s.budget_confidence < 25) {
         if (!opp.flags.includes("estimate_no_budget")) opp.flags.push("estimate_no_budget");
+        record(state, "estimate_no_budget");
       }
       log(state, {
         kind: "system",
@@ -189,6 +207,7 @@ function executeAction(state: GameState, action: EngineAction, rng: () => number
       if (!readiness.ready) {
         state.quotePremature = true;
         if (!opp.flags.includes("premature_quote")) opp.flags.push("premature_quote");
+        record(state, "premature_quote");
         applyEffects(s, { customer_trust: -6, technical_confidence: -4 });
         log(state, {
           kind: "system",
@@ -200,6 +219,7 @@ function executeAction(state: GameState, action: EngineAction, rng: () => number
         });
       } else {
         applyEffects(s, { customer_trust: 4, urgency: 6 });
+        record(state, "quote_ready");
         log(state, {
           kind: "system",
           text: "You issued a formal quotation on a well-qualified opportunity.",
@@ -216,6 +236,7 @@ function executeAction(state: GameState, action: EngineAction, rng: () => number
       // Discounting when the customer clearly has budget / low price pressure is a giveaway.
       if (s.budget_confidence > 60 && s.competitive_pressure < 40) {
         if (!opp.flags.includes("unnecessary_discount")) opp.flags.push("unnecessary_discount");
+        record(state, "unnecessary_discount");
       }
       log(state, {
         kind: "system",
@@ -228,6 +249,7 @@ function executeAction(state: GameState, action: EngineAction, rng: () => number
     case "REDUCE_SCOPE": {
       opp.estimatedValue = Math.round(opp.estimatedValue * 0.85);
       applyEffects(s, { customer_trust: 3, technical_confidence: 3 });
+      record(state, "scope_reduction");
       log(state, {
         kind: "system",
         text: "You proposed reducing scope rather than cutting price, preserving economics.",
@@ -244,6 +266,7 @@ function executeAction(state: GameState, action: EngineAction, rng: () => number
 
     case "NURTURE": {
       if (!opp.flags.includes("nurtured")) opp.flags.push("nurtured");
+      record(state, "nurture");
       log(state, {
         kind: "system",
         text: "You moved this opportunity to nurture — reducing active effort while keeping it warm.",
@@ -255,6 +278,7 @@ function executeAction(state: GameState, action: EngineAction, rng: () => number
     case "WALK_AWAY": {
       state.outcome = "lost";
       opp.stage = "closed_lost";
+      record(state, "walk_away");
       log(state, {
         kind: "system",
         text: "You chose to walk away from this opportunity.",
@@ -271,7 +295,10 @@ function executeAction(state: GameState, action: EngineAction, rng: () => number
       // Going quiet costs momentum.
       if (opp.daysSinceCustomerContact > 10) {
         applyEffects(s, { customer_trust: -3, urgency: -2 });
-        if (!opp.flags.includes("went_quiet")) opp.flags.push("went_quiet");
+        if (!opp.flags.includes("went_quiet")) {
+          opp.flags.push("went_quiet");
+          record(state, "went_quiet");
+        }
       }
       log(state, {
         kind: "system",

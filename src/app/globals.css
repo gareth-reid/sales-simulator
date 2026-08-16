@@ -302,3 +302,41 @@ a {
   margin-top: 10px;
 }
 .thinking { color: var(--muted); font-size: 13px; font-style: italic; padding: 6px 2px; }
+
+/* ---- Training ---- */
+.glance { display: flex; gap: 22px; flex-wrap: wrap; }
+.stat { text-align: center; }
+.stat .n { font-size: 26px; font-weight: 700; }
+.stat .l { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+.search {
+  width: 100%;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 14px;
+  font-family: inherit;
+}
+.search:focus { outline: none; border-color: var(--accent); }
+.krp { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+.krp-head { font-size: 12px; font-weight: 700; letter-spacing: 0.6px; margin-bottom: 8px; }
+.krp-head.good { color: var(--good); }
+.krp-head.warn { color: var(--warn); }
+.krp-head.bad { color: var(--bad); }
+.krp-item { font-size: 13px; padding: 5px 0; border-bottom: 1px solid var(--border); }
+.rule { display: flex; gap: 10px; align-items: flex-start; border-bottom: 1px solid var(--border); padding: 10px 0; font-size: 14px; }
+.rule-controls { display: flex; gap: 4px; flex-shrink: 0; }
+.rule-controls .btn { padding: 4px 8px; font-size: 12px; }
+.pin { margin-right: 4px; }
+.catgroup { border-bottom: 1px solid var(--border); padding: 6px 0; }
+.catgroup summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.abadge { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; border-radius: 4px; padding: 1px 6px; margin-left: 6px; }
+.abadge.strong { background: #1c3a28; color: var(--good); }
+.abadge.weak { background: #3a1e1e; color: var(--bad); }
+.abadge.neutral { background: #2a2f38; color: var(--muted); }
+.cheatsheet { margin-top: 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.cs-section { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+.cs-section h5 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--accent); }
+.cs-section ul { margin: 0; padding-left: 18px; }
+.cs-section li { font-size: 13px; margin-bottom: 5px; }

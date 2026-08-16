@@ -64,6 +64,32 @@ src/engine/  ← deterministic core (types, scenarios, engine, seeded RNG)
   commercial peer questions you on the opportunity you just worked — pressing on the
   deal-critical facts you missed, the flags you raised, and your key decisions. Each
   answer gets private coaching (strong / weak + 1–10 dimensions) and a sharper follow-up.
+- Hit **Training** (available any time) to open your **commercial playbook** — a
+  persistent, keyword-searchable learning history that accumulates across every scenario
+  and session.
+
+## Training Intelligence
+
+As you play, the engine automatically captures **structured learning records** (per the
+addendum §5) whenever something instructive happens — quoting early, using Applications
+before qualifying, discounting reflexively, going quiet, or uncovering a deal-critical
+fact. Asking the coach to review adds richer, reflective records. From those records the
+Training area builds:
+
+- **At-a-glance** counts (records, strong, to-improve, scenarios, rules).
+- **Plain-language keyword search** — type `discount`, `sponsor leaves`, `when do I use
+  Applications?` and get back the relevant principles, the situations you worked, and the
+  interview topics they map to.
+- **KNOW / RECOGNISE / NEED TO PRACTISE** — evidence-based, not arbitrary percentages.
+- **Auto-learned rules** that emerge from your repeated mistakes; pin, edit, remove, or
+  flag them as interview-critical.
+- **By-category** browsing across the nine commercial categories.
+- **Generate Interview Cheat Sheet** — a compressed 1–2 page summary built from *your*
+  history (pipeline, discovery questions, who-to-involve, before-I-quote checklist,
+  when-things-go-wrong, commercial language, your five lessons, your five memorable
+  scenarios, and the process questions you still need to ask the employer).
+
+The learning store persists in `localStorage`, so your playbook grows the more you use it.
 
 Hidden information is only revealed when you genuinely ask the right kind of question.
 Shallow questions surface nothing — that's by design. You can quote too early, waste

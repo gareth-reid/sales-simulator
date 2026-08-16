@@ -430,5 +430,6 @@ export function buildGame(scenarioId: string, seed: number): GameState {
     quoteIssued: false,
     quotePremature: false,
     outcome: "open",
+    learningEvents: [],
   };
 }

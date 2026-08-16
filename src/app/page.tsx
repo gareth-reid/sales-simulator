@@ -8,11 +8,14 @@ import {
   STAGE_LABELS,
   type DiscoveryArea,
   type GameState,
+  type LearningEvent,
 } from "@/engine/types";
 import type { CoachReview } from "./api/coach/route";
 import type { InterviewTurn, InterviewFeedback } from "./api/interview/route";
+import TrainingView, { type RuleOverride } from "./TrainingView";
 
 const STORAGE_KEY = "cps-game-v1";
+const TRAINING_KEY = "cps-training-v1";
 
 type InterviewEntry =
   | { kind: "interviewer"; text: string }
@@ -28,12 +31,16 @@ export default function Home() {
   const [coachLoading, setCoachLoading] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
 
-  // Interview Drill mode.
-  const [mode, setMode] = useState<"play" | "interview">("play");
+  // Interview Drill mode + Training.
+  const [mode, setMode] = useState<"play" | "interview" | "training">("play");
   const [iEntries, setIEntries] = useState<InterviewEntry[]>([]);
   const [iInput, setIInput] = useState("");
   const [iLoading, setILoading] = useState(false);
   const iLogRef = useRef<HTMLDivElement>(null);
+
+  // Persistent training store (accumulates across scenarios/sessions).
+  const [trainingEvents, setTrainingEvents] = useState<LearningEvent[]>([]);
+  const [ruleOverrides, setRuleOverrides] = useState<Record<string, RuleOverride>>({});
 
   // Load persisted game.
   useEffect(() => {
@@ -51,6 +58,40 @@ export default function Home() {
   useEffect(() => {
     if (game) localStorage.setItem(STORAGE_KEY, JSON.stringify(game));
   }, [game]);
+
+  // Load persisted training store.
+  useEffect(() => {
+    const raw = typeof window !== "undefined" ? localStorage.getItem(TRAINING_KEY) : null;
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw) as { events?: LearningEvent[]; ruleOverrides?: Record<string, RuleOverride> };
+        if (parsed.events) setTrainingEvents(parsed.events);
+        if (parsed.ruleOverrides) setRuleOverrides(parsed.ruleOverrides);
+      } catch {
+        /* ignore */
+      }
+    }
+  }, []);
+
+  // Persist training store.
+  useEffect(() => {
+    localStorage.setItem(TRAINING_KEY, JSON.stringify({ events: trainingEvents, ruleOverrides }));
+  }, [trainingEvents, ruleOverrides]);
+
+  // Merge learning events captured by the engine (dedupe by id).
+  useEffect(() => {
+    const captured = game?.learningEvents;
+    if (!captured || captured.length === 0) return;
+    setTrainingEvents((prev) => {
+      const ids = new Set(prev.map((e) => e.id));
+      const add = captured.filter((e) => !ids.has(e.id));
+      return add.length ? [...prev, ...add] : prev;
+    });
+  }, [game]);
+
+  function onRuleOverride(id: string, patch: RuleOverride) {
+    setRuleOverrides((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
+  }
 
   // Auto-scroll conversation.
   useEffect(() => {
@@ -107,6 +148,19 @@ export default function Home() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Request failed.");
       setCoach(data.review as CoachReview);
+      // Capture the coach's structured learning records into the training store.
+      const coachEvents = (data.learningEvents ?? []) as Omit<LearningEvent, "id" | "scenarioId" | "account" | "day" | "source">[];
+      if (coachEvents.length && game) {
+        const stamped: LearningEvent[] = coachEvents.map((le, i) => ({
+          ...le,
+          id: `CLE-${Date.now()}-${i}`,
+          scenarioId: game.scenarioId,
+          account: game.opportunity.accountName,
+          day: game.day,
+          source: "coach",
+        }));
+        setTrainingEvents((prev) => [...prev, ...stamped]);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
@@ -191,6 +245,22 @@ export default function Home() {
     }
   }
 
+  // ---- Training (available any time) ----
+  if (mode === "training") {
+    return (
+      <div className="app">
+        <div className="topbar">
+          <div>
+            <h1>Training</h1>
+            <div className="sub">Your commercial playbook — built from what you&rsquo;ve actually worked through</div>
+          </div>
+          <button className="btn" onClick={() => setMode("play")}>← Back</button>
+        </div>
+        <TrainingView events={trainingEvents} ruleOverrides={ruleOverrides} onRuleOverride={onRuleOverride} />
+      </div>
+    );
+  }
+
   // ---- Scenario picker ----
   if (!game) {
     return (
@@ -200,6 +270,9 @@ export default function Home() {
             <h1>Commercial Pipeline Simulator</h1>
             <div className="sub">ANZ scientific / laboratory-automation territory — interview training</div>
           </div>
+          <button className="btn" onClick={() => setMode("training")}>
+            Training {trainingEvents.length > 0 ? `(${trainingEvents.length})` : ""}
+          </button>
         </div>
         <div className="intro">
           You are the <strong>Senior Account Manager</strong> for a fictional ANZ scientific-instrumentation and
@@ -247,6 +320,9 @@ export default function Home() {
               ← Back to simulation
             </button>
           )}
+          <button className="btn" onClick={() => setMode("training")}>
+            Training {trainingEvents.length > 0 ? `(${trainingEvents.length})` : ""}
+          </button>
           <button className="btn ghost" onClick={reset}>
             End &amp; choose another
           </button>

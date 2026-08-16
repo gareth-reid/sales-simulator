@@ -142,6 +142,26 @@ export interface Opportunity {
   flags: string[];
 }
 
+// A structured learning record (Training Intelligence addendum §5). These are
+// captured deterministically as the user plays and by the coach, then persisted
+// across scenarios/sessions to build a searchable commercial playbook.
+export interface LearningEvent {
+  id: string;
+  scenarioId: string;
+  account: string;
+  day: number;
+  category: string; // one of the summary categories (see training.ts CATEGORIES)
+  concept: string; // machine key, e.g. "quote_readiness"
+  situation: string;
+  userAction: string;
+  outcome: string;
+  assessment: "strong" | "weak" | "neutral";
+  principles: string[];
+  keywords: string[];
+  interviewTopics: string[];
+  source: "engine" | "coach";
+}
+
 export interface GameState {
   scenarioId: string;
   seed: number;
@@ -152,6 +172,9 @@ export interface GameState {
   quoteIssued: boolean;
   quotePremature: boolean;
   outcome: "open" | "won" | "lost" | "deferred";
+  // Learning records captured this game; the client merges new ones into the
+  // persistent cross-scenario training store.
+  learningEvents: LearningEvent[];
 }
 
 // ---- Actions the LLM may propose; the engine executes them deterministically ----
