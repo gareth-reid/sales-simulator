@@ -276,7 +276,7 @@ export default function Home() {
             <div className="sub">ANZ scientific / laboratory-automation territory — interview training</div>
           </div>
           <button className="btn" onClick={() => setMode("training")}>
-            Training {trainingEvents.length > 0 ? `(${trainingEvents.length})` : ""}
+            {trainingEvents.length > 0 ? `Training (${trainingEvents.length})` : "Training"}
           </button>
         </div>
         <div className="intro">
@@ -326,7 +326,7 @@ export default function Home() {
             </button>
           )}
           <button className="btn" onClick={() => setMode("training")}>
-            Training {trainingEvents.length > 0 ? `(${trainingEvents.length})` : ""}
+            {trainingEvents.length > 0 ? `Training (${trainingEvents.length})` : "Training"}
           </button>
           <button className="btn ghost" onClick={reset}>
             End &amp; choose another
