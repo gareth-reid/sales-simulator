@@ -42,6 +42,13 @@ export default function Home() {
   const [trainingEvents, setTrainingEvents] = useState<LearningEvent[]>([]);
   const [ruleOverrides, setRuleOverrides] = useState<Record<string, RuleOverride>>({});
 
+  // This is a client-only tool whose entire UI depends on localStorage. Render
+  // an inert shell on the server and on the first client render so hydration
+  // always matches, then render the real UI after mount. This makes hydration
+  // mismatches impossible regardless of persisted state or browser extensions.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
   // Load persisted game.
   useEffect(() => {
     const raw = typeof window !== "undefined" ? localStorage.getItem(STORAGE_KEY) : null;
@@ -244,6 +251,9 @@ export default function Home() {
       answerInterview();
     }
   }
+
+  // Inert, deterministic shell until mounted — see note by the `mounted` state.
+  if (!mounted) return <div className="app" suppressHydrationWarning />;
 
   // ---- Training (available any time) ----
   if (mode === "training") {
