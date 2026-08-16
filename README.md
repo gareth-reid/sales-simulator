@@ -60,6 +60,10 @@ src/engine/  ← deterministic core (types, scenarios, engine, seeded RNG)
   internal hours you've burned, and any watch-outs the engine has flagged.
 - Hit **Ask the coach to review** at any point for a What Worked / What Was Missed /
   Risk Created / Alternative / Principle write-up.
+- Hit **Interview me on this** to switch into **Interview Drill mode**: an experienced
+  commercial peer questions you on the opportunity you just worked — pressing on the
+  deal-critical facts you missed, the flags you raised, and your key decisions. Each
+  answer gets private coaching (strong / weak + 1–10 dimensions) and a sharper follow-up.
 
 Hidden information is only revealed when you genuinely ask the right kind of question.
 Shallow questions surface nothing — that's by design. You can quote too early, waste
@@ -80,8 +84,6 @@ would be…"), never as real employment history.
 
 ## Roadmap (next)
 
-- Interview Drill mode (Mode C): an interviewer that pressure-tests you on scenarios you
-  actually played.
 - More scenario families (§26): complex integrated workflow, price-too-high, resource-hungry
   opportunity, restructure, competitor entry, implementation problem, successful handover.
 - Territory mode (Mode B): 8–12 accounts evolving in parallel with a time engine.
