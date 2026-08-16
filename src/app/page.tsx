@@ -10,8 +10,14 @@ import {
   type GameState,
 } from "@/engine/types";
 import type { CoachReview } from "./api/coach/route";
+import type { InterviewTurn, InterviewFeedback } from "./api/interview/route";
 
 const STORAGE_KEY = "cps-game-v1";
+
+type InterviewEntry =
+  | { kind: "interviewer"; text: string }
+  | { kind: "you"; text: string }
+  | { kind: "feedback"; feedback: InterviewFeedback };
 
 export default function Home() {
   const [game, setGame] = useState<GameState | null>(null);
@@ -21,6 +27,13 @@ export default function Home() {
   const [coach, setCoach] = useState<CoachReview | null>(null);
   const [coachLoading, setCoachLoading] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
+
+  // Interview Drill mode.
+  const [mode, setMode] = useState<"play" | "interview">("play");
+  const [iEntries, setIEntries] = useState<InterviewEntry[]>([]);
+  const [iInput, setIInput] = useState("");
+  const [iLoading, setILoading] = useState(false);
+  const iLogRef = useRef<HTMLDivElement>(null);
 
   // Load persisted game.
   useEffect(() => {
@@ -108,6 +121,76 @@ export default function Home() {
     }
   }
 
+  // ---- Interview Drill ----
+  useEffect(() => {
+    if (iLogRef.current) iLogRef.current.scrollTop = iLogRef.current.scrollHeight;
+  }, [iEntries.length, iLoading]);
+
+  async function startInterview() {
+    if (!game || iLoading) return;
+    setMode("interview");
+    setIEntries([]);
+    setIInput("");
+    setError(null);
+    setILoading(true);
+    try {
+      const res = await fetch("/api/interview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ state: game, transcript: [], mode: "start" }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Request failed.");
+      setIEntries([{ kind: "interviewer", text: data.interviewerLine }]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong.");
+    } finally {
+      setILoading(false);
+    }
+  }
+
+  async function answerInterview() {
+    if (!game || !iInput.trim() || iLoading) return;
+    const answer = iInput.trim();
+    setILoading(true);
+    setError(null);
+
+    // Build the transcript (interviewer/you lines only) including this answer.
+    const priorTurns: InterviewTurn[] = iEntries
+      .filter((e): e is Extract<InterviewEntry, { kind: "interviewer" | "you" }> => e.kind !== "feedback")
+      .map((e) => ({ role: e.kind, text: e.text }));
+    const transcript: InterviewTurn[] = [...priorTurns, { role: "you", text: answer }];
+
+    setIEntries((prev) => [...prev, { kind: "you", text: answer }]);
+    setIInput("");
+
+    try {
+      const res = await fetch("/api/interview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ state: game, transcript, mode: "answer" }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Request failed.");
+      setIEntries((prev) => [
+        ...prev,
+        { kind: "feedback", feedback: data.feedback as InterviewFeedback },
+        { kind: "interviewer", text: data.interviewerLine as string },
+      ]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong.");
+    } finally {
+      setILoading(false);
+    }
+  }
+
+  function onInterviewKey(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      answerInterview();
+    }
+  }
+
   // ---- Scenario picker ----
   if (!game) {
     return (
@@ -158,11 +241,92 @@ export default function Home() {
             {opp.title} · {opp.accountType} · {opp.location} · Day {game.day}
           </div>
         </div>
-        <button className="btn ghost" onClick={reset}>
-          End &amp; choose another
-        </button>
+        <div style={{ display: "flex", gap: 8 }}>
+          {mode === "interview" && (
+            <button className="btn" onClick={() => setMode("play")}>
+              ← Back to simulation
+            </button>
+          )}
+          <button className="btn ghost" onClick={reset}>
+            End &amp; choose another
+          </button>
+        </div>
       </div>
 
+      {mode === "interview" ? (
+        <div className="conversation">
+          <div className="log" ref={iLogRef}>
+            <div className="msg system">
+              <div className="who">Interview panel</div>
+              An experienced commercial peer will question you on the opportunity you just worked. Answer as you would
+              in a real interview — phrase things as how you <em>would</em> approach it, not as real past experience.
+            </div>
+            {iEntries.map((e, i) => {
+              if (e.kind === "interviewer")
+                return (
+                  <div className="msg customer" key={i}>
+                    <div className="who">Interviewer</div>
+                    {e.text}
+                  </div>
+                );
+              if (e.kind === "you")
+                return (
+                  <div className="msg user_move" key={i}>
+                    <div className="who">You</div>
+                    {e.text}
+                  </div>
+                );
+              const f = e.feedback;
+              return (
+                <div className="coach" key={i} style={{ marginTop: 0, marginBottom: 12 }}>
+                  <div className="sub" style={{ marginBottom: 8 }}>Relates to: {f.relatesTo}</div>
+                  <section className="worked">
+                    <h5>Strong</h5>
+                    <p>{f.worked}</p>
+                  </section>
+                  <section className="missed">
+                    <h5>Weak / missed</h5>
+                    <p>{f.missed}</p>
+                  </section>
+                  {f.dimensions?.length > 0 && (
+                    <div className="dims">
+                      {f.dimensions.map((d, j) => (
+                        <div className="dim" key={j}>
+                          <div className="dim-head">
+                            <span>{d.name}</span>
+                            <span className="score">{d.score}/10</span>
+                          </div>
+                          <div className="dim-note">{d.note}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            {iLoading && <div className="thinking">The interviewer is considering…</div>}
+          </div>
+          <div className="composer">
+            <textarea
+              placeholder="Your answer…  (⌘/Ctrl+Enter to send)"
+              value={iInput}
+              onChange={(e) => setIInput(e.target.value)}
+              onKeyDown={onInterviewKey}
+              disabled={iLoading}
+            />
+          </div>
+          <div className="actions-row">
+            <button className="btn primary" onClick={answerInterview} disabled={iLoading || !iInput.trim()}>
+              {iLoading ? "Sending…" : "Answer"}
+            </button>
+            <button className="btn" onClick={startInterview} disabled={iLoading}>
+              Restart interview
+            </button>
+          </div>
+          {error && <div className="error">{error}</div>}
+        </div>
+      ) : (
+      <>
       <div className="play">
         <div className="conversation">
           <div className="log" ref={logRef}>
@@ -190,6 +354,9 @@ export default function Home() {
             </button>
             <button className="btn" onClick={getCoach} disabled={coachLoading}>
               {coachLoading ? "Coach reviewing…" : "Ask the coach to review"}
+            </button>
+            <button className="btn" onClick={startInterview} disabled={iLoading}>
+              Interview me on this
             </button>
           </div>
           {error && <div className="error">{error}</div>}
@@ -300,6 +467,8 @@ export default function Home() {
             </section>
           )}
         </div>
+      )}
+      </>
       )}
     </div>
   );
