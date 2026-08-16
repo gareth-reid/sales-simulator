@@ -159,6 +159,39 @@ export const TRIGGERS: Record<string, TriggerDef> = {
     outcome: "A credible entry point identified rather than an interesting-but-unfunded technical project.",
     situation: (a) => `${a}: found automatable whitespace and connected it to a fundable business driver.`,
   },
+  value_beyond_throughput: {
+    category: "Commercial Judgement",
+    concept: "value_beyond_throughput",
+    assessment: "strong",
+    keywords: ["throughput", "error rate", "variability", "data integrity", "walk-away", "quality", "compliance", "value case"],
+    interviewTopics: ["how you build a value case", "qualifying beyond volume", "value selling"],
+    principle: "Automation value is not only throughput — error reduction, data integrity, variability and freed scientist time can justify it at low volume.",
+    userAction: "Saw the value case beyond raw sample volume.",
+    outcome: "Built the case on quality / data / risk rather than throughput alone.",
+    situation: (a) => `${a}: looked past low throughput to the error, data and quality value case.`,
+  },
+  automation_by_data: {
+    category: "Solution Shaping",
+    concept: "automation_by_data",
+    assessment: "strong",
+    keywords: ["informatics", "LIMS", "middleware", "data pipeline", "QC pipeline", "analysis software", "integration", "automation by data"],
+    interviewTopics: ["informatics opportunities", "data integration", "solution scope"],
+    principle: "The informatics layer — analysis software, QC pipelines, data integration — is itself an automation opportunity, not an afterthought.",
+    userAction: "Identified the data / informatics automation opportunity.",
+    outcome: "Surfaced the software and data-flow scope, not just the instruments.",
+    situation: (a) => `${a}: spotted the data / informatics automation opportunity, not just the hardware.`,
+  },
+  account_expansion: {
+    category: "Account Management",
+    concept: "account_expansion",
+    assessment: "strong",
+    keywords: ["expansion", "land and expand", "existing customer", "installed base", "integration", "SLA"],
+    interviewTopics: ["how you grow an account", "account expansion", "land and expand"],
+    principle: "The installed base is the fastest path to new revenue — protect the relationship while scoping the expansion honestly.",
+    userAction: "Worked an expansion on the installed base.",
+    outcome: "Pursued growth on an existing account with realistic integration scope.",
+    situation: (a) => `${a}: developed an expansion opportunity on an already-installed platform.`,
+  },
 };
 
 export function makeLearningEvent(
@@ -201,6 +234,9 @@ export const CONCEPT_LABELS: Record<string, string> = {
   workflow_grounding: "Grounding solutions in the real workflow",
   qualification: "Qualification & discovery",
   whitespace_analysis: "Whitespace / opportunity origination",
+  value_beyond_throughput: "Value beyond throughput",
+  automation_by_data: "Automation by data (informatics)",
+  account_expansion: "Account expansion / land-and-expand",
 };
 
 // ---- Auto-learned rules (addendum §1.3): emerge from repeated weak patterns ----

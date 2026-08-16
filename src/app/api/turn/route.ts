@@ -116,6 +116,7 @@ RULES:
 6. Do NOT block the AM. If they insist on quoting early, let them (REQUEST_QUOTE) — the engine handles the consequence. Never lecture; that's the coach's job later.
 7. "reception" = how the move landed with the customer: pushy/tone-deaf = negative, good rapport/insight = positive, else neutral.
 8. moveTags: short machine tags describing the move, e.g. ["discovery","budget"], ["premature_quote"], ["applications_early"], ["stakeholder_mapping"].
+9. Technical correctness is OUT OF SCOPE — this trains commercial judgement, not engineering. When a technical or feasibility question comes up (integration, drivers, data pipelines, validation, instrument compatibility, liability boundaries), do NOT resolve it in detail. Instead surface it as an OPEN ITEM — a reason to involve a specialist (Applications / Product / Service / Digital) or to agree a next step — so the vendor↔customer dialogue keeps moving. Flag it, don't solve it.
 Keep dialogue tight and realistic — a few sentences, in an Australian/NZ professional register. Return ONLY the structured object.`;
 }
 

@@ -577,6 +577,384 @@ function buildScenario3(): Opportunity {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Scenario 4 — Add a NovaSeq to an installed platform (EASIER: expansion /
+// integrating a third-party instrument onto an existing TFS automation platform)
+// ---------------------------------------------------------------------------
+
+const S4_STAKEHOLDERS: Stakeholder[] = [
+  {
+    id: "s4-owen",
+    name: "Dr Owen Blake",
+    role: "Automation Lead",
+    disposition: "champion",
+    known: true,
+    persona:
+      "Owns the customer's installed automated sample-prep platform and has a three-year relationship with the AM. " +
+      "Pragmatic, trusts the AM, keen to expand — but wants a straight answer on whether the platform can take a " +
+      "third-party instrument. Not interested in being over-sold; values honesty about integration scope.",
+  },
+  {
+    id: "s4-sana",
+    name: "Dr Sana Rahim",
+    role: "Genomics Lead",
+    disposition: "neutral",
+    known: true,
+    persona:
+      "Driving the NovaSeq purchase for a new sequencing service line. Wants the automated prep line to feed the " +
+      "sequencer rather than hand-carrying plates. Focused on standing the service up on time; less interested in " +
+      "the automation plumbing than in not being the bottleneck.",
+  },
+  {
+    id: "s4-marcus",
+    name: "Marcus Feld",
+    role: "IT / Informatics Lead",
+    disposition: "skeptic",
+    known: true,
+    persona:
+      "Responsible for data and IT. Quietly worried about the NovaSeq's very large data output and whether the current " +
+      "pipeline/LIMS can cope. Will raise data-volume, storage and integration concerns if asked — a real informatics " +
+      "scope item that the others are glossing over.",
+  },
+];
+
+const S4_FACTS: Fact[] = [
+  {
+    id: "s4-f-installedbase",
+    area: "commercial",
+    importance: 2,
+    unlockHint: "Acknowledges/asks about the existing platform, the relationship, or treats this as growing an installed account.",
+    content:
+      "This is an existing, happy platform customer of three years — the installed base and the trust are the real wedge. " +
+      "Expansions here move far faster than a new-logo sale, provided the integration scope is honest.",
+    effects: { customer_need_strength: 5, customer_trust: 4 },
+    learningTrigger: "account_expansion",
+    revealed: false,
+  },
+  {
+    id: "s4-f-driver",
+    area: "commercial",
+    importance: 3,
+    unlockHint: "Asks why the NovaSeq now, what it's for, or what happens if it isn't fed by the automated line.",
+    content:
+      "They're launching a new sequencing service line and have bought the NovaSeq direct from the vendor. If it isn't fed " +
+      "by the existing automated prep line, they're back to manual hand-off — which negates the platform and threatens " +
+      "the service launch timeline.",
+    effects: { urgency: 12, customer_need_strength: 8 },
+    revealed: false,
+  },
+  {
+    id: "s4-f-integration",
+    area: "automation",
+    importance: 3,
+    unlockHint: "Asks how the third-party instrument would actually connect to the platform, about the scheduler/driver work, or feasibility of integrating it.",
+    content:
+      "The installed Momentum-scheduled platform is a few years old. Taking a third-party NovaSeq means an integration " +
+      "assessment — interface/driver work, a likely scheduler/software upgrade, and a clearly-defined liability boundary " +
+      "with the instrument's own vendor. (Exactly what to scope with Applications/Product, not to solve on the spot.)",
+    effects: { technical_confidence: 6 },
+    revealed: false,
+  },
+  {
+    id: "s4-f-data",
+    area: "digital",
+    importance: 3,
+    unlockHint: "Asks about data volumes, storage, LIMS/pipeline impact, or how sequencer output would be handled.",
+    content:
+      "The NovaSeq produces very large data volumes; the current data pipeline and LIMS won't cope without work. That's a " +
+      "real informatics scope item — and a genuine automation-by-data opportunity in its own right, not just a hardware job.",
+    effects: { technical_confidence: 4, budget_confidence: -3 },
+    learningTrigger: "automation_by_data",
+    revealed: false,
+  },
+  {
+    id: "s4-f-buyer",
+    area: "stakeholders",
+    importance: 2,
+    unlockHint: "Asks who signs off the integration spend or who owns the new service line.",
+    content:
+      "Integration spend is signed off by Dr Elaine Cho, the R&D Director, whose focus is launching the sequencing " +
+      "service on schedule. Tie the proposal to that outcome and it moves; leave her out and it stalls.",
+    effects: { decision_process_clarity: 16 },
+    revealed: false,
+  },
+  {
+    id: "s4-f-liability",
+    area: "operational",
+    importance: 2,
+    unlockHint: "Asks about warranty, uptime risk, or who owns the risk when a third-party instrument is bolted onto the platform.",
+    content:
+      "Bolting a third-party instrument onto the platform raises warranty and liability questions — if integration affects " +
+      "platform uptime or the vendor's own warranty, who owns it? A Service/Contracts conversation to have early, not to " +
+      "hand-wave.",
+    effects: { customer_trust: 2 },
+    revealed: false,
+  },
+  {
+    id: "s4-f-sla",
+    area: "operational",
+    importance: 2,
+    unlockHint: "Asks about support cover, or whether the existing service agreement should extend to the expanded system.",
+    content:
+      "They'll want the platform SLA extended to cover the expanded system — a natural, healthy expansion of recurring " +
+      "service revenue alongside the integration project.",
+    effects: { customer_need_strength: 3 },
+    revealed: false,
+  },
+  {
+    id: "s4-f-rightsizing",
+    area: "automation",
+    importance: 1,
+    unlockHint: "Asks what actually needs re-validating, or probes whether the whole platform must be revisited.",
+    content:
+      "Only the integration point needs re-validation — not the entire installed platform. Over-scoping this into a full " +
+      "platform re-validation would stall the project and the service launch.",
+    effects: { technical_confidence: 3 },
+    revealed: false,
+  },
+  {
+    id: "s4-f-secondsite",
+    area: "operational",
+    importance: 1,
+    unlockHint: "Asks what else is coming, about other sites, or where this could grow.",
+    content:
+      "A sister site is watching this closely — if the integration goes well, they'd replicate it, so a clean delivery " +
+      "here seeds the next expansion.",
+    effects: { customer_need_strength: 3 },
+    revealed: false,
+  },
+];
+
+function buildScenario4(): Opportunity {
+  return {
+    id: "OPP-S4",
+    accountName: "Kinsley Bioscience",
+    accountType: "Existing automation customer — biopharma R&D",
+    location: "Sydney, NSW",
+    title: "Integrate a third-party NovaSeq onto the installed platform",
+    stage: "qualification",
+    estimatedValue: 420000,
+    scores: {
+      ...baseScores(),
+      customer_need_strength: 60,
+      budget_confidence: 45,
+      customer_trust: 68,
+      decision_process_clarity: 30,
+      urgency: 45,
+      technical_confidence: 30,
+    },
+    resources: emptyResources(),
+    daysSinceCustomerContact: 0,
+    daysInStage: 0,
+    stakeholders: S4_STAKEHOLDERS.map((s) => ({ ...s })),
+    facts: S4_FACTS.map((f) => ({ ...f })),
+    openingSituation:
+      "A call with an existing customer whose automated sample-prep platform you've supported for three years. On the " +
+      "line are Dr Owen Blake (Automation Lead) and Dr Sana Rahim (Genomics Lead).\n\nOwen: \"You've kept our prep line " +
+      "running beautifully for three years — so you're the first call. We're standing up a sequencing service and we've " +
+      "bought a NovaSeq X direct from the vendor. We want it fed off the automated line, not hand-carried. Straight " +
+      "question: can your platform take it?\"",
+    flags: [],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Scenario 5 — After asking around, you find a manual ELISA potency assay
+// (HARDER: origination → integrated solution; low throughput but the value is
+// in error reduction, data integrity and the informatics/QC layer)
+// ---------------------------------------------------------------------------
+
+const S5_STAKEHOLDERS: Stakeholder[] = [
+  {
+    id: "s5-ivy",
+    name: "Dr Ivy Sørensen",
+    role: "Assay Scientist",
+    disposition: "champion",
+    known: true,
+    persona:
+      "Runs the manual ELISA potency assay and feels every bit of the pain — failed plates, long days babysitting runs, " +
+      "and hours dragging data through Excel. Would become a strong champion if the AM engages her on quality and getting " +
+      "her skilled time back, rather than pitching kit. Candid, a little worn down.",
+  },
+  {
+    id: "s5-raoul",
+    name: "Raoul Mendez",
+    role: "QC / QA Manager",
+    disposition: "neutral",
+    known: true,
+    persona:
+      "Cares about data integrity, assay variability and validation/compliance — this assay feeds clinical release. Sees " +
+      "the value in reducing manual error and audit risk, not in raw throughput. Will stress that anything must be " +
+      "validated with change control.",
+  },
+  {
+    id: "s5-priyanka",
+    name: "Dr Priyanka Rao",
+    role: "Head of Development",
+    disposition: "unknown",
+    known: false,
+    persona:
+      "The economic buyer — not in the room. Focused on de-risking the lead clinical candidate and keeping the program on " +
+      "schedule; funds what protects the program, not lab convenience. Must be discovered and engaged; the value case has " +
+      "to be framed as program risk and quality.",
+  },
+];
+
+const S5_FACTS: Fact[] = [
+  {
+    id: "s5-f-assay",
+    area: "workflow",
+    importance: 3,
+    unlockHint: "Asks Ivy to walk through the actual potency assay, or probes the manual steps after hearing her complain.",
+    content:
+      "The potency ELISA is entirely manual — coating, blocking, serial dilutions, washes, reagent additions, incubations, " +
+      "then read. It's only ~100 samples/day, so on volume alone it looks like a poor automation candidate.",
+    effects: { customer_need_strength: 6, technical_confidence: 6 },
+    learningTrigger: "whitespace_analysis",
+    revealed: false,
+  },
+  {
+    id: "s5-f-error",
+    area: "workflow",
+    importance: 3,
+    unlockHint: "Asks about failed runs, error rate, assay variability/CV, or re-runs — the quality of the result, not the volume.",
+    content:
+      "Here's the real story: it's highly error-prone and variable. Manual pipetting over long runs means failed plates, " +
+      "constant re-runs, and assay variability (CV) that QA keeps flagging. The problem was never throughput — it's " +
+      "quality and reliability.",
+    effects: { customer_need_strength: 12, urgency: 10 },
+    learningTrigger: "value_beyond_throughput",
+    revealed: false,
+  },
+  {
+    id: "s5-f-longrun",
+    area: "operational",
+    importance: 2,
+    unlockHint: "Asks how long runs take, about scientists babysitting them, or the impact on skilled staff time.",
+    content:
+      "Runs are long — hours, spanning shifts — and skilled scientists babysit them, losing days they should spend on " +
+      "development. Walk-away automation would hand that time back, which is a big part of the value.",
+    effects: { customer_need_strength: 6 },
+    learningTrigger: "value_beyond_throughput",
+    revealed: false,
+  },
+  {
+    id: "s5-f-data",
+    area: "digital",
+    importance: 3,
+    unlockHint: "Asks how results/data are handled, about curve-fitting, QC of the data, ELN/Excel/informatics, or transcription.",
+    content:
+      "The data is heavy — curve fitting, QC checks, results stitched by hand across an ELN, Excel and a bit of informatics. " +
+      "Manual transcription is an integrity and audit risk. A proper analysis-software + QC-pipeline layer is a whole " +
+      "opportunity in its own right, not an add-on.",
+    effects: { technical_confidence: 5, customer_need_strength: 4 },
+    learningTrigger: "automation_by_data",
+    revealed: false,
+  },
+  {
+    id: "s5-f-driver",
+    area: "commercial",
+    importance: 3,
+    unlockHint: "Asks why this matters to the business, what the assay gates, or what happens to the program if it keeps failing.",
+    content:
+      "The potency assay gates release of their lead clinical candidate. Variability and failed runs delay batches and the " +
+      "program itself — and that program pressure is the fundable driver, far more than lab efficiency.",
+    effects: { urgency: 14, customer_need_strength: 10, budget_confidence: 8 },
+    revealed: false,
+  },
+  {
+    id: "s5-f-buyer",
+    area: "stakeholders",
+    importance: 3,
+    unlockHint: "Asks who would fund this, who owns the program, or who signs off spend of this size.",
+    content:
+      "Funding sits with Dr Priyanka Rao, Head of Development, whose focus is de-risking the clinical program. Frame the " +
+      "value as program risk and data quality — not labour saving on 100 samples — or it won't land with her.",
+    effects: { decision_process_clarity: 18, budget_confidence: 4 },
+    revealed: false,
+  },
+  {
+    id: "s5-f-solution",
+    area: "automation",
+    importance: 2,
+    unlockHint: "Asks what a solution might look like, or moves toward shaping an automated workflow / involving Applications.",
+    content:
+      "A fit-for-purpose automated cell would be a scheduler (Momentum) orchestrating a liquid handler (Hamilton or Tecan), " +
+      "plate washer, absorbance reader, plate handler (Spinnaker) and on-platform storage, plus consumables/reagents and " +
+      "an SLA. Whether the assay transfers cleanly to automation is an Applications question to validate — a next step, " +
+      "not something to promise today.",
+    effects: { technical_confidence: 6 },
+    revealed: false,
+  },
+  {
+    id: "s5-f-rightsizing",
+    area: "automation",
+    importance: 2,
+    unlockHint: "Asks what scale is actually needed, or probes whether a full lights-out line is warranted at this volume.",
+    content:
+      "At ~100 samples/day, a full lights-out mega-line would be badly over-scoped. The win is a right-sized walk-away cell " +
+      "plus the data/QC layer. Over-engineering would blow the business case on volume the numbers can't carry.",
+    effects: { technical_confidence: 3 },
+    revealed: false,
+  },
+  {
+    id: "s5-f-validation",
+    area: "regulatory",
+    importance: 2,
+    unlockHint: "Asks about validation, GMP/clinical release requirements, change control, or auditability of the solution and its software.",
+    content:
+      "This QC feeds clinical release, so the solution — and its analysis software and QC pipeline — must be validated with " +
+      "change control. That's real scope and cost, and a reason to bring Applications and Service in early rather than " +
+      "quoting around it.",
+    effects: { technical_confidence: 4, budget_confidence: -4 },
+    revealed: false,
+  },
+  {
+    id: "s5-f-champion",
+    area: "stakeholders",
+    importance: 2,
+    unlockHint: "Asks who feels the pain most or engages Ivy/QA on their frustrations rather than only the solution.",
+    content:
+      "Ivy and QA would champion this internally — if it's framed as quality, data integrity and getting scientists off " +
+      "babysitting runs. Engaged well, they'll build the internal case you can't build from outside.",
+    effects: { sponsor_strength: 12 },
+    revealed: false,
+  },
+];
+
+function buildScenario5(): Opportunity {
+  return {
+    id: "OPP-S5",
+    accountName: "Calder Vaccines",
+    accountType: "Vaccine / biologics developer — potency QC",
+    location: "Melbourne, VIC",
+    title: "Manual ELISA potency assay — shape an integrated solution",
+    stage: "initial_engagement",
+    estimatedValue: 650000,
+    scores: {
+      ...baseScores(),
+      customer_need_strength: 40,
+      urgency: 30,
+      sponsor_strength: 35,
+      customer_trust: 52,
+      technical_confidence: 20,
+      budget_confidence: 15,
+    },
+    resources: emptyResources(),
+    daysSinceCustomerContact: 0,
+    daysInStage: 0,
+    stakeholders: S5_STAKEHOLDERS.map((s) => ({ ...s })),
+    facts: S5_FACTS.map((f) => ({ ...f })),
+    openingSituation:
+      "You're on-site at Calder Vaccines following up a loose referral, and while you're chatting through the QC bench, " +
+      "Dr Ivy Sørensen (Assay Scientist) sighs about her week. Raoul Mendez (QC/QA Manager) is nearby.\n\nIvy: " +
+      "\"Honestly? It's the potency ELISA that's killing us. It's not even high volume — maybe a hundred samples a day — " +
+      "but it's all by hand, it takes forever, and we're re-running failed plates constantly. Then I spend half my life " +
+      "dragging the data through Excel. Anyway — you probably don't want to hear me complain.\"",
+    flags: [],
+  };
+}
+
 export const SCENARIOS: Scenario[] = [
   {
     id: "vague-automation",
@@ -598,6 +976,20 @@ export const SCENARIOS: Scenario[] = [
     family: "Opportunity Origination — Whitespace / Gap Analysis",
     teaches: ["Opportunity origination", "Whitespace / gap analysis", "Automatable vs commercially worthwhile"],
     build: buildScenario3,
+  },
+  {
+    id: "novaseq-expansion",
+    name: "\"Can your platform take our new NovaSeq?\"",
+    family: "Expansion — Integrate a Third-Party Instrument",
+    teaches: ["Account expansion / land-and-expand", "Integration scoping", "Automation by data", "Involving the right specialists"],
+    build: buildScenario4,
+  },
+  {
+    id: "elisa-potency",
+    name: "\"After asking around, you find a manual ELISA assay\"",
+    family: "Origination → Integrated Solution",
+    teaches: ["Value beyond throughput", "Automation by data", "Integrated solution shaping", "Right-sizing vs over-scoping"],
+    build: buildScenario5,
   },
 ];
 
