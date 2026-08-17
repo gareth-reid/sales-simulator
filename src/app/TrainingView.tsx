@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   CATEGORIES,
   CONCEPT_LABELS,
@@ -20,6 +20,9 @@ export interface RuleOverride {
   important?: boolean;
   removed?: boolean;
 }
+
+const REPORT_KEY = "cps-report-v1";
+const SHEET_KEY = "cps-cheatsheet-v1";
 
 export default function TrainingView({
   events,
@@ -41,6 +44,19 @@ export default function TrainingView({
   const [report, setReport] = useState<TrainingReport | null>(null);
   const [reportLoading, setReportLoading] = useState(false);
   const [reportError, setReportError] = useState<string | null>(null);
+
+  // Reload the last-generated report and cheat sheet so they survive leaving
+  // the Training area (they cost an API call to regenerate).
+  useEffect(() => {
+    try {
+      const r = localStorage.getItem(REPORT_KEY);
+      if (r) setReport(JSON.parse(r));
+      const s = localStorage.getItem(SHEET_KEY);
+      if (s) setSheet(JSON.parse(s));
+    } catch {
+      /* ignore */
+    }
+  }, []);
 
   const knowledge = useMemo(() => deriveKnowledge(events), [events]);
   const rules = useMemo(() => {
@@ -79,6 +95,7 @@ export default function TrainingView({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Request failed.");
       setReport(data.report as TrainingReport);
+      localStorage.setItem(REPORT_KEY, JSON.stringify(data.report));
     } catch (err) {
       setReportError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
@@ -99,6 +116,7 @@ export default function TrainingView({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Request failed.");
       setSheet(data.sheet as CheatSheet);
+      localStorage.setItem(SHEET_KEY, JSON.stringify(data.sheet));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {

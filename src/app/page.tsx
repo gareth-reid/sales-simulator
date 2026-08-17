@@ -9,6 +9,7 @@ import {
   type DiscoveryArea,
   type GameState,
   type LearningEvent,
+  type ResourcePool,
 } from "@/engine/types";
 import type { CoachReview } from "./api/coach/route";
 import type { InterviewTurn, InterviewFeedback } from "./api/interview/route";
@@ -16,11 +17,33 @@ import TrainingView, { type RuleOverride } from "./TrainingView";
 
 const STORAGE_KEY = "cps-game-v1";
 const TRAINING_KEY = "cps-training-v1";
+const LAST_REVIEW_KEY = "cps-last-review-v1";
 
 type InterviewEntry =
   | { kind: "interviewer"; text: string }
   | { kind: "you"; text: string }
   | { kind: "feedback"; feedback: InterviewFeedback };
+
+// A snapshot of a scenario's end state — sidebar metrics + the last coach
+// review — captured when the user ends or switches scenarios, so it can be
+// revisited later.
+interface LastReview {
+  savedAt: string;
+  scenarioName: string;
+  accountName: string;
+  accountType: string;
+  location: string;
+  title: string;
+  stageLabel: string;
+  estimatedValue: number;
+  day: number;
+  daysSinceCustomerContact: number;
+  resources: ResourcePool;
+  coverage: Record<string, number>;
+  known: { area: DiscoveryArea; content: string }[];
+  flags: string[];
+  coach: CoachReview | null;
+}
 
 export default function Home() {
   const [game, setGame] = useState<GameState | null>(null);
@@ -29,6 +52,10 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const [coach, setCoach] = useState<CoachReview | null>(null);
   const [coachLoading, setCoachLoading] = useState(false);
+  // Retained across moves (unlike `coach`, which clears on each turn) so the
+  // most recent review can be folded into the last-scenario snapshot.
+  const [latestCoach, setLatestCoach] = useState<CoachReview | null>(null);
+  const [lastReview, setLastReview] = useState<LastReview | null>(null);
   const logRef = useRef<HTMLDivElement>(null);
 
   // Interview Drill mode + Training.
@@ -100,24 +127,67 @@ export default function Home() {
     setRuleOverrides((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
   }
 
+  // Load the persisted last-scenario review.
+  useEffect(() => {
+    const raw = typeof window !== "undefined" ? localStorage.getItem(LAST_REVIEW_KEY) : null;
+    if (raw) {
+      try {
+        setLastReview(JSON.parse(raw));
+      } catch {
+        /* ignore */
+      }
+    }
+  }, []);
+
+  // Snapshot the current scenario's end state (sidebar metrics + last coach
+  // review) and persist it, so it survives ending/switching scenarios.
+  function captureLastReview() {
+    if (!game) return;
+    const opp = game.opportunity;
+    const snapshot: LastReview = {
+      savedAt: new Date().toISOString(),
+      scenarioName: SCENARIOS.find((s) => s.id === game.scenarioId)?.name ?? game.scenarioId,
+      accountName: opp.accountName,
+      accountType: opp.accountType,
+      location: opp.location,
+      title: opp.title,
+      stageLabel: STAGE_LABELS[opp.stage],
+      estimatedValue: opp.estimatedValue,
+      day: game.day,
+      daysSinceCustomerContact: opp.daysSinceCustomerContact,
+      resources: opp.resources,
+      coverage: discoveryCoverage(game),
+      known: opp.facts.filter((f) => f.revealed).map((f) => ({ area: f.area, content: f.content })),
+      flags: opp.flags,
+      coach: latestCoach,
+    };
+    localStorage.setItem(LAST_REVIEW_KEY, JSON.stringify(snapshot));
+    setLastReview(snapshot);
+  }
+
   // Auto-scroll conversation.
   useEffect(() => {
     if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
   }, [game?.log.length, loading]);
 
   function start(scenarioId: string) {
+    captureLastReview(); // snapshot any scenario being replaced
     const seed = Math.floor(Math.random() * 0xffffffff);
     setGame(buildGame(scenarioId, seed));
     setCoach(null);
+    setLatestCoach(null);
     setError(null);
   }
 
   function reset() {
+    captureLastReview(); // snapshot before leaving the scenario
     localStorage.removeItem(STORAGE_KEY);
     setGame(null);
     setCoach(null);
+    setLatestCoach(null);
     setInput("");
     setError(null);
+    setMode("play");
   }
 
   async function sendMove() {
@@ -155,6 +225,7 @@ export default function Home() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Request failed.");
       setCoach(data.review as CoachReview);
+      setLatestCoach(data.review as CoachReview);
       // Capture the coach's structured learning records into the training store.
       const coachEvents = (data.learningEvents ?? []) as Omit<LearningEvent, "id" | "scenarioId" | "account" | "day" | "source">[];
       if (coachEvents.length && game) {
@@ -310,6 +381,7 @@ export default function Home() {
             </div>
           ))}
         </div>
+        {lastReview && <LastReviewPanel review={lastReview} />}
       </div>
     );
   }
@@ -562,5 +634,95 @@ export default function Home() {
       </>
       )}
     </div>
+  );
+}
+
+function LastReviewPanel({ review }: { review: LastReview }) {
+  const areas = Object.keys(DISCOVERY_AREA_LABELS) as DiscoveryArea[];
+  const when = new Date(review.savedAt).toLocaleString();
+  const c = review.coach;
+  return (
+    <details className="lastreview" open>
+      <summary>
+        Your last scenario — <strong>{review.accountName}</strong>
+        <span className="sub"> · {review.title} · saved {when}</span>
+      </summary>
+
+      <div className="lastreview-body">
+        <div className="panel">
+          <h4>Where it ended</h4>
+          <div className="kv"><span className="k">Stage</span><span className="v"><span className="stage-badge">{review.stageLabel}</span></span></div>
+          <div className="kv"><span className="k">Est. value</span><span className="v">${review.estimatedValue.toLocaleString()}</span></div>
+          <div className="kv"><span className="k">Day</span><span className="v">{review.day}</span></div>
+          <div className="kv"><span className="k">Days since contact</span><span className="v">{review.daysSinceCustomerContact}</span></div>
+          <div className="kv"><span className="k">Applications</span><span className="v">{review.resources.applicationsHoursUsed} h</span></div>
+          <div className="kv"><span className="k">Service</span><span className="v">{review.resources.serviceHoursUsed} h</span></div>
+          <div className="kv"><span className="k">Digital</span><span className="v">{review.resources.digitalHoursUsed} h</span></div>
+          <div className="kv"><span className="k">Travel cost</span><span className="v">${review.resources.travelCost.toLocaleString()}</span></div>
+        </div>
+
+        <div className="panel">
+          <h4>Discovery coverage</h4>
+          {areas.map((a) => {
+            const v = review.coverage[a] ?? 0;
+            return (
+              <div className="cov-row" key={a}>
+                <div className="cov-label"><span>{DISCOVERY_AREA_LABELS[a]}</span><span>{Math.round(v * 100)}%</span></div>
+                <div className="bar"><span style={{ width: `${Math.round(v * 100)}%` }} /></div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="panel">
+          <h4>What you uncovered</h4>
+          {review.known.length === 0 && <div className="known-empty">Nothing substantive.</div>}
+          {review.known.map((f, i) => (
+            <div className="known-item" key={i}>
+              <div className="area">{DISCOVERY_AREA_LABELS[f.area]}</div>
+              {f.content}
+            </div>
+          ))}
+        </div>
+
+        {review.flags.length > 0 && (
+          <div className="panel">
+            <h4>Watch-outs flagged</h4>
+            {review.flags.map((fl) => (
+              <span className="flag" key={fl}>{fl.replace(/_/g, " ")}</span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {c ? (
+        <div className="coach" style={{ marginTop: 14 }}>
+          <h3>Commercial Coach — last review</h3>
+          <section className="worked"><h5>What worked</h5><p>{c.whatWorked}</p></section>
+          <section className="missed"><h5>What was missed</h5><p>{c.whatMissed}</p></section>
+          <section className="risk"><h5>Risk created</h5><p>{c.riskCreated}</p></section>
+          <section><h5>Alternative</h5><p>{c.alternative}</p></section>
+          <section><h5>Commercial principle</h5><p>{c.principle}</p></section>
+          {c.dimensions?.length > 0 && (
+            <section>
+              <h5>Dimensions</h5>
+              <div className="dims">
+                {c.dimensions.map((d, i) => (
+                  <div className="dim" key={i}>
+                    <div className="dim-head"><span>{d.name}</span><span className="score">{d.score}/10</span></div>
+                    <div className="dim-note">{d.note}</div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      ) : (
+        <div className="sub" style={{ marginTop: 12 }}>
+          No coach review was captured for this scenario — click &ldquo;Ask the coach to review&rdquo; during a
+          scenario to save one here.
+        </div>
+      )}
+    </details>
   );
 }

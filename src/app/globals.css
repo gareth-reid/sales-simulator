@@ -352,3 +352,9 @@ a {
 .rp-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 560px; }
 .rp-table th, .rp-table td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .rp-table th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+/* ---- Last scenario review (on the picker) ---- */
+.lastreview { margin-top: 22px; background: var(--panel); border: 1px solid var(--border); border-left: 3px solid var(--accent-2); border-radius: var(--radius); padding: 16px 18px; }
+.lastreview > summary { cursor: pointer; font-size: 15px; font-weight: 600; }
+.lastreview > summary .sub { font-weight: 400; }
+.lastreview-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 14px; }
