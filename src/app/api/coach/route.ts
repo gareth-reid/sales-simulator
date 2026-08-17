@@ -142,7 +142,7 @@ export async function POST(req: NextRequest) {
       user: "Review the Account Manager's handling of this opportunity so far.",
       schema: COACH_SCHEMA,
       effort: "medium",
-      maxTokens: 3000,
+      maxTokens: 6000,
     });
 
     const { learningEvents, ...review } = result;

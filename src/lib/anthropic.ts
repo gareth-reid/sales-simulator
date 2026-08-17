@@ -17,7 +17,9 @@ export function getModel(): string {
 }
 
 // Call Claude and get back JSON constrained to `schema` (structured outputs).
-// Returns the parsed object of type T.
+// Retries once on an empty/truncated/malformed response, and surfaces a clear
+// message instead of a raw parse error, so a one-off model hiccup doesn't turn
+// into an opaque 500.
 export async function structuredCall<T>(opts: {
   system: string;
   user: string;
@@ -26,20 +28,40 @@ export async function structuredCall<T>(opts: {
   maxTokens?: number;
 }): Promise<T> {
   const client = getClient();
-  const response = await client.messages.create({
-    model: getModel(),
-    max_tokens: opts.maxTokens ?? 4000,
-    output_config: {
-      effort: opts.effort ?? "low",
-      format: { type: "json_schema", schema: opts.schema },
-    },
-    system: opts.system,
-    messages: [{ role: "user", content: opts.user }],
-  } as Anthropic.MessageCreateParamsNonStreaming);
+  let lastError = "The model did not return a usable response.";
 
-  const textBlock = response.content.find((b) => b.type === "text");
-  if (!textBlock || textBlock.type !== "text") {
-    throw new Error("No text content returned from the model.");
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const response = await client.messages.create({
+      model: getModel(),
+      max_tokens: opts.maxTokens ?? 4000,
+      output_config: {
+        effort: opts.effort ?? "low",
+        format: { type: "json_schema", schema: opts.schema },
+      },
+      system: opts.system,
+      messages: [{ role: "user", content: opts.user }],
+    } as Anthropic.MessageCreateParamsNonStreaming);
+
+    if (response.stop_reason === "refusal") {
+      throw new Error("The model declined to respond to this request.");
+    }
+
+    const textBlock = response.content.find((b) => b.type === "text");
+    if (!textBlock || textBlock.type !== "text") {
+      lastError = "The model returned no text content.";
+      continue; // retry
+    }
+
+    try {
+      return JSON.parse(textBlock.text) as T;
+    } catch {
+      lastError =
+        response.stop_reason === "max_tokens"
+          ? "The response was cut off before it finished (token limit)."
+          : "The model returned malformed output.";
+      // retry
+    }
   }
-  return JSON.parse(textBlock.text) as T;
+
+  throw new Error(`${lastError} Please try again.`);
 }
