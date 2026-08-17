@@ -14,6 +14,7 @@ import {
 import type { CoachReview } from "./api/coach/route";
 import type { InterviewTurn, InterviewFeedback } from "./api/interview/route";
 import TrainingView, { type RuleOverride } from "./TrainingView";
+import { loadStore, saveKey } from "@/lib/clientStore";
 
 const STORAGE_KEY = "cps-game-v1";
 const TRAINING_KEY = "cps-training-v1";
@@ -71,48 +72,68 @@ export default function Home() {
   const [trainingEvents, setTrainingEvents] = useState<LearningEvent[]>([]);
   const [ruleOverrides, setRuleOverrides] = useState<Record<string, RuleOverride>>({});
 
-  // This is a client-only tool whose entire UI depends on localStorage. Render
-  // an inert shell on the server and on the first client render so hydration
-  // always matches, then render the real UI after mount. This makes hydration
-  // mismatches impossible regardless of persisted state or browser extensions.
+  // Render an inert shell until mounted + loaded from the server file store, so
+  // hydration always matches (no mismatch from persisted state or extensions)
+  // and the first real render already has the durable data.
   const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
 
-  // Load persisted game.
+  // Load all persisted state from the server store on mount. One-time: adopt
+  // any pre-existing browser localStorage into the server store, then drop it.
   useEffect(() => {
-    const raw = typeof window !== "undefined" ? localStorage.getItem(STORAGE_KEY) : null;
-    if (raw) {
-      try {
-        setGame(JSON.parse(raw));
-      } catch {
-        /* ignore */
+    (async () => {
+      const data = await loadStore();
+
+      const pickLocal = (key: string): unknown => {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : undefined;
+        } catch {
+          return undefined;
+        }
+      };
+      const resolve = (key: string): unknown => {
+        if (data[key] !== undefined) return data[key];
+        const local = pickLocal(key);
+        if (local !== undefined) {
+          saveKey(key, local);
+          try { localStorage.removeItem(key); } catch { /* ignore */ }
+        }
+        return local;
+      };
+
+      const g = resolve(STORAGE_KEY);
+      if (g) setGame(g as GameState);
+
+      const training = resolve(TRAINING_KEY) as
+        | { events?: LearningEvent[]; ruleOverrides?: Record<string, RuleOverride> }
+        | undefined;
+      if (training?.events) setTrainingEvents(training.events);
+      if (training?.ruleOverrides) setRuleOverrides(training.ruleOverrides);
+
+      let revs = resolve(REVIEWS_KEY) as LastReview[] | undefined;
+      if (!Array.isArray(revs)) {
+        const legacy = pickLocal(LAST_REVIEW_KEY) as LastReview | undefined;
+        if (legacy) {
+          if (!legacy.id) legacy.id = `R-${Date.parse(legacy.savedAt) || Date.now()}`;
+          revs = [legacy];
+          saveKey(REVIEWS_KEY, revs);
+          try { localStorage.removeItem(LAST_REVIEW_KEY); } catch { /* ignore */ }
+        }
       }
-    }
+      if (Array.isArray(revs)) setReviews(revs);
+
+      setMounted(true);
+    })();
   }, []);
 
-  // Persist game.
+  // Write-through persistence to the server store (after the initial load).
   useEffect(() => {
-    if (game) localStorage.setItem(STORAGE_KEY, JSON.stringify(game));
-  }, [game]);
+    if (mounted) saveKey(STORAGE_KEY, game); // null clears the in-progress game
+  }, [game, mounted]);
 
-  // Load persisted training store.
   useEffect(() => {
-    const raw = typeof window !== "undefined" ? localStorage.getItem(TRAINING_KEY) : null;
-    if (raw) {
-      try {
-        const parsed = JSON.parse(raw) as { events?: LearningEvent[]; ruleOverrides?: Record<string, RuleOverride> };
-        if (parsed.events) setTrainingEvents(parsed.events);
-        if (parsed.ruleOverrides) setRuleOverrides(parsed.ruleOverrides);
-      } catch {
-        /* ignore */
-      }
-    }
-  }, []);
-
-  // Persist training store.
-  useEffect(() => {
-    localStorage.setItem(TRAINING_KEY, JSON.stringify({ events: trainingEvents, ruleOverrides }));
-  }, [trainingEvents, ruleOverrides]);
+    if (mounted) saveKey(TRAINING_KEY, { events: trainingEvents, ruleOverrides });
+  }, [trainingEvents, ruleOverrides, mounted]);
 
   // Merge learning events captured by the engine (dedupe by id).
   useEffect(() => {
@@ -128,28 +149,6 @@ export default function Home() {
   function onRuleOverride(id: string, patch: RuleOverride) {
     setRuleOverrides((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
   }
-
-  // Load the persisted scenario-review history (migrating any legacy single review).
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    try {
-      const rawList = localStorage.getItem(REVIEWS_KEY);
-      if (rawList) {
-        setReviews(JSON.parse(rawList));
-        return;
-      }
-      const legacy = localStorage.getItem(LAST_REVIEW_KEY);
-      if (legacy) {
-        const one = JSON.parse(legacy) as LastReview;
-        if (!one.id) one.id = `R-${Date.parse(one.savedAt) || Date.now()}`;
-        setReviews([one]);
-        localStorage.setItem(REVIEWS_KEY, JSON.stringify([one]));
-        localStorage.removeItem(LAST_REVIEW_KEY);
-      }
-    } catch {
-      /* ignore */
-    }
-  }, []);
 
   // Snapshot the current scenario's end state (sidebar metrics + last coach
   // review) and append it to the persisted history, so every scenario is kept.
@@ -174,17 +173,15 @@ export default function Home() {
       flags: opp.flags,
       coach: latestCoach,
     };
-    setReviews((prev) => {
-      const next = [snapshot, ...prev]; // most recent first
-      localStorage.setItem(REVIEWS_KEY, JSON.stringify(next));
-      return next;
-    });
+    const next = [snapshot, ...reviews]; // most recent first
+    setReviews(next);
+    saveKey(REVIEWS_KEY, next);
   }
 
   function removeReview(id: string) {
     setReviews((prev) => {
       const next = prev.filter((r) => r.id !== id);
-      localStorage.setItem(REVIEWS_KEY, JSON.stringify(next));
+      saveKey(REVIEWS_KEY, next);
       return next;
     });
   }

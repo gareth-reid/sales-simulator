@@ -13,6 +13,7 @@ import { SCENARIOS } from "@/engine/scenarios";
 import type { LearningEvent } from "@/engine/types";
 import type { CheatSheet } from "./api/training/route";
 import type { TrainingReport } from "./api/report/route";
+import { loadStore, saveKey } from "@/lib/clientStore";
 
 export interface RuleOverride {
   text?: string;
@@ -45,17 +46,38 @@ export default function TrainingView({
   const [reportLoading, setReportLoading] = useState(false);
   const [reportError, setReportError] = useState<string | null>(null);
 
-  // Reload the last-generated report and cheat sheet so they survive leaving
-  // the Training area (they cost an API call to regenerate).
+  // Reload the last-generated report and cheat sheet from the server store so
+  // they survive leaving the Training area (they cost an API call to regenerate).
   useEffect(() => {
-    try {
-      const r = localStorage.getItem(REPORT_KEY);
-      if (r) setReport(JSON.parse(r));
-      const s = localStorage.getItem(SHEET_KEY);
-      if (s) setSheet(JSON.parse(s));
-    } catch {
-      /* ignore */
-    }
+    let cancelled = false;
+    (async () => {
+      const data = await loadStore();
+      if (cancelled) return;
+      const pickLocal = (k: string): unknown => {
+        try {
+          const raw = localStorage.getItem(k);
+          return raw ? JSON.parse(raw) : undefined;
+        } catch {
+          return undefined;
+        }
+      };
+      const resolve = (k: string): unknown => {
+        if (data[k] !== undefined) return data[k];
+        const local = pickLocal(k);
+        if (local !== undefined) {
+          saveKey(k, local);
+          try { localStorage.removeItem(k); } catch { /* ignore */ }
+        }
+        return local;
+      };
+      const r = resolve(REPORT_KEY);
+      if (r) setReport(r as TrainingReport);
+      const s = resolve(SHEET_KEY);
+      if (s) setSheet(s as CheatSheet);
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const knowledge = useMemo(() => deriveKnowledge(events), [events]);
@@ -95,7 +117,7 @@ export default function TrainingView({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Request failed.");
       setReport(data.report as TrainingReport);
-      localStorage.setItem(REPORT_KEY, JSON.stringify(data.report));
+      saveKey(REPORT_KEY, data.report);
     } catch (err) {
       setReportError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
@@ -116,7 +138,7 @@ export default function TrainingView({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Request failed.");
       setSheet(data.sheet as CheatSheet);
-      localStorage.setItem(SHEET_KEY, JSON.stringify(data.sheet));
+      saveKey(SHEET_KEY, data.sheet);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {

@@ -89,7 +89,22 @@ Training area builds:
   when-things-go-wrong, commercial language, your five lessons, your five memorable
   scenarios, and the process questions you still need to ask the employer).
 
-The learning store persists in `localStorage`, so your playbook grows the more you use it.
+## Data & persistence
+
+All your state — the training playbook, scenario-review history, generated report/cheat
+sheet, and the in-progress scenario — is stored **server-side as JSON files** under a
+local `data/` directory (one file per key, e.g. `data/cps-reviews-v1.json`), served via
+`/api/store`. This means:
+
+- It **survives clearing your browser** (it's on disk, not in `localStorage`).
+- It's **shared across any browser** that hits the same dev server — so your phone, a
+  normal window, and an incognito window all see the same data (no per-browser siloing).
+- It lives on **whatever machine runs `npm run dev`**. The `data/` directory is
+  git-ignored (it's your personal training data). Back it up by copying that folder.
+
+On first run after upgrading, any existing `localStorage` data is automatically migrated
+into the file store. (If you ever want a database instead, the storage layer in
+`src/lib/store.ts` is a thin swap to SQLite.)
 
 Hidden information is only revealed when you genuinely ask the right kind of question.
 Shallow questions surface nothing — that's by design. You can quote too early, waste
