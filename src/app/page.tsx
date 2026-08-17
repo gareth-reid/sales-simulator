@@ -17,7 +17,8 @@ import TrainingView, { type RuleOverride } from "./TrainingView";
 
 const STORAGE_KEY = "cps-game-v1";
 const TRAINING_KEY = "cps-training-v1";
-const LAST_REVIEW_KEY = "cps-last-review-v1";
+const LAST_REVIEW_KEY = "cps-last-review-v1"; // legacy single review, migrated into REVIEWS_KEY
+const REVIEWS_KEY = "cps-reviews-v1";
 
 type InterviewEntry =
   | { kind: "interviewer"; text: string }
@@ -28,6 +29,7 @@ type InterviewEntry =
 // review — captured when the user ends or switches scenarios, so it can be
 // revisited later.
 interface LastReview {
+  id: string;
   savedAt: string;
   scenarioName: string;
   accountName: string;
@@ -55,7 +57,7 @@ export default function Home() {
   // Retained across moves (unlike `coach`, which clears on each turn) so the
   // most recent review can be folded into the last-scenario snapshot.
   const [latestCoach, setLatestCoach] = useState<CoachReview | null>(null);
-  const [lastReview, setLastReview] = useState<LastReview | null>(null);
+  const [reviews, setReviews] = useState<LastReview[]>([]);
   const logRef = useRef<HTMLDivElement>(null);
 
   // Interview Drill mode + Training.
@@ -127,24 +129,35 @@ export default function Home() {
     setRuleOverrides((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
   }
 
-  // Load the persisted last-scenario review.
+  // Load the persisted scenario-review history (migrating any legacy single review).
   useEffect(() => {
-    const raw = typeof window !== "undefined" ? localStorage.getItem(LAST_REVIEW_KEY) : null;
-    if (raw) {
-      try {
-        setLastReview(JSON.parse(raw));
-      } catch {
-        /* ignore */
+    if (typeof window === "undefined") return;
+    try {
+      const rawList = localStorage.getItem(REVIEWS_KEY);
+      if (rawList) {
+        setReviews(JSON.parse(rawList));
+        return;
       }
+      const legacy = localStorage.getItem(LAST_REVIEW_KEY);
+      if (legacy) {
+        const one = JSON.parse(legacy) as LastReview;
+        if (!one.id) one.id = `R-${Date.parse(one.savedAt) || Date.now()}`;
+        setReviews([one]);
+        localStorage.setItem(REVIEWS_KEY, JSON.stringify([one]));
+        localStorage.removeItem(LAST_REVIEW_KEY);
+      }
+    } catch {
+      /* ignore */
     }
   }, []);
 
   // Snapshot the current scenario's end state (sidebar metrics + last coach
-  // review) and persist it, so it survives ending/switching scenarios.
+  // review) and append it to the persisted history, so every scenario is kept.
   function captureLastReview() {
     if (!game) return;
     const opp = game.opportunity;
     const snapshot: LastReview = {
+      id: `R-${Date.now()}`,
       savedAt: new Date().toISOString(),
       scenarioName: SCENARIOS.find((s) => s.id === game.scenarioId)?.name ?? game.scenarioId,
       accountName: opp.accountName,
@@ -161,8 +174,19 @@ export default function Home() {
       flags: opp.flags,
       coach: latestCoach,
     };
-    localStorage.setItem(LAST_REVIEW_KEY, JSON.stringify(snapshot));
-    setLastReview(snapshot);
+    setReviews((prev) => {
+      const next = [snapshot, ...prev]; // most recent first
+      localStorage.setItem(REVIEWS_KEY, JSON.stringify(next));
+      return next;
+    });
+  }
+
+  function removeReview(id: string) {
+    setReviews((prev) => {
+      const next = prev.filter((r) => r.id !== id);
+      localStorage.setItem(REVIEWS_KEY, JSON.stringify(next));
+      return next;
+    });
   }
 
   // Auto-scroll conversation.
@@ -381,7 +405,14 @@ export default function Home() {
             </div>
           ))}
         </div>
-        {lastReview && <LastReviewPanel review={lastReview} />}
+        {reviews.length > 0 && (
+          <div className="reviews">
+            <h2 className="reviews-head">Past scenario reviews <span className="sub">({reviews.length})</span></h2>
+            {reviews.map((r, i) => (
+              <LastReviewPanel key={r.id} review={r} defaultOpen={i === 0} onRemove={() => removeReview(r.id)} />
+            ))}
+          </div>
+        )}
       </div>
     );
   }
@@ -637,15 +668,35 @@ export default function Home() {
   );
 }
 
-function LastReviewPanel({ review }: { review: LastReview }) {
+function LastReviewPanel({
+  review,
+  defaultOpen,
+  onRemove,
+}: {
+  review: LastReview;
+  defaultOpen?: boolean;
+  onRemove?: () => void;
+}) {
   const areas = Object.keys(DISCOVERY_AREA_LABELS) as DiscoveryArea[];
   const when = new Date(review.savedAt).toLocaleString();
   const c = review.coach;
   return (
-    <details className="lastreview" open>
+    <details className="lastreview" open={defaultOpen}>
       <summary>
-        Your last scenario — <strong>{review.accountName}</strong>
-        <span className="sub"> · {review.title} · saved {when}</span>
+        <strong>{review.accountName}</strong>
+        <span className="sub"> · {review.title} · {review.stageLabel} · saved {when}</span>
+        {onRemove && (
+          <button
+            className="btn ghost review-remove"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onRemove();
+            }}
+          >
+            Remove
+          </button>
+        )}
       </summary>
 
       <div className="lastreview-body">
